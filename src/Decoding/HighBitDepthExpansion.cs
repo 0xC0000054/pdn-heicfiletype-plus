@@ -16,16 +16,18 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
+using PaintDotNet;
+using PaintDotNet.Imaging;
 using System;
 
 namespace HeicFileTypePlus.Decoding
 {
-    internal sealed class HighBitDepthExpansionSDR
+    internal sealed class HighBitDepthExpansion
     {
         private readonly int maxValue;
         private readonly ushort[] lookupTable;
 
-        public HighBitDepthExpansionSDR(int bitDepth)
+        public HighBitDepthExpansion(int bitDepth)
         {
             if (bitDepth != 10 && bitDepth != 12 && bitDepth != 16)
             {
@@ -56,7 +58,58 @@ namespace HeicFileTypePlus.Decoding
             }
         }
 
-        public ushort GetExpandedValue(ushort limitedRangeValue)
+        public unsafe void ExpandRgb(IBitmap<ColorRgb48> bitmap)
+        {
+            using (IBitmapLock<ColorRgb48> bitmapLock = bitmap.Lock(BitmapLockOptions.ReadWrite))
+            {
+                RegionPtr<ColorRgb48> region = bitmapLock.AsRegionPtr();
+
+                for (int y = 0; y < region.Height; y++)
+                {
+                    RegionRowPtr<ColorRgb48> row = region.Rows[y];
+
+                    ColorRgb48* ptr = row.Ptr;
+                    ColorRgb48* endPtr = row.EndPtr;
+
+                    while (ptr < endPtr)
+                    {
+                        ptr->R = GetExpandedValue(ptr->R);
+                        ptr->G = GetExpandedValue(ptr->G);
+                        ptr->B = GetExpandedValue(ptr->B);
+
+                        ptr++;
+                    }
+                }
+            }
+        }
+
+        public unsafe void ExpandRgba(IBitmap<ColorRgba64> bitmap)
+        {
+            using (IBitmapLock<ColorRgba64> bitmapLock = bitmap.Lock(BitmapLockOptions.ReadWrite))
+            {
+                RegionPtr<ColorRgba64> region = bitmapLock.AsRegionPtr();
+
+                for (int y = 0; y < region.Height; y++)
+                {
+                    RegionRowPtr<ColorRgba64> row = region.Rows[y];
+
+                    ColorRgba64* ptr = row.Ptr;
+                    ColorRgba64* endPtr = row.EndPtr;
+
+                    while (ptr < endPtr)
+                    {
+                        ptr->R = GetExpandedValue(ptr->R);
+                        ptr->G = GetExpandedValue(ptr->G);
+                        ptr->B = GetExpandedValue(ptr->B);
+                        ptr->A = GetExpandedValue(ptr->A);
+
+                        ptr++;
+                    }
+                }
+            }
+        }
+
+        private ushort GetExpandedValue(ushort limitedRangeValue)
         {
             int clampedValue = limitedRangeValue & this.maxValue;
 

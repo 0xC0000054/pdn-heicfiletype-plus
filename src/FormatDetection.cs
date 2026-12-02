@@ -17,6 +17,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 using PaintDotNet;
+using PaintDotNet.FileTypes;
 using System;
 using System.IO;
 using System.Runtime.CompilerServices;
@@ -62,10 +63,10 @@ namespace HeicFileTypePlus
 
                 if (fileTypesService != null)
                 {
-                    foreach (IFileTypeInfo item in fileTypesService.FileTypes)
+                    foreach (IFileTypeInfo item in fileTypesService.Infos)
                     {
                         if (item.Name.Equals(name, StringComparison.OrdinalIgnoreCase)
-                            && item.Options.SupportsLoading)
+                            && item.SupportsLoading)
                         {
                             fileTypeInfo = item;
                             break;

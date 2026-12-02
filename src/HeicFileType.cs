@@ -17,6 +17,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 using PaintDotNet;
+using PaintDotNet.FileTypes;
 using PaintDotNet.IndirectUI;
 using PaintDotNet.PropertySystem;
 using System;
@@ -24,11 +25,11 @@ using System.IO;
 
 namespace HeicFileTypePlus
 {
-    public sealed class HeicFileTypePlusFactory : IFileTypeFactory2
+    public sealed class HeicFileTypePlusFactory : IFileTypeFactory
     {
-        public FileType[] GetFileTypeInstances(IFileTypeHost host)
+        public IFileType[] CreateFileTypes(IFileTypeHost host)
         {
-            return new[] { new HeicFileTypePlusPlugin(host) };
+            return [new HeicFileTypePlusPlugin(host)];
         }
     }
 
@@ -41,38 +42,85 @@ namespace HeicFileTypePlus
 
         internal HeicFileTypePlusPlugin(IFileTypeHost host)
             : base(
+                host,
                 "HEIC",
-                new FileTypeOptions
+                FileTypeOptions.Create() with
                 {
                     LoadExtensions = FileExtensions,
                     SaveExtensions = FileExtensions,
-                    SupportsCancellation = true,
-                    SupportsLayers = false
+                    IsSavingConfigurable = true,
+                    SupportsCancellationExceptions = true,
+                    SupportsSavingLayers = false
                 })
         {
             this.serviceProvider = host.Services;
         }
 
-        private enum PropertyNames
+        protected override PropertyBasedFileTypeLoader OnCreatePropertyBasedLoader()
         {
-            Quality,
-            Preset,
-            Tuning,
-            TUIntraDepth,
-            YUVChromaSubsampling,
-            ForumLink,
-            GitHubLink,
-            PluginVersion,
-            LibHeifVersion
+            return new Loader(this);
         }
 
-        /// <summary>
-        /// Add properties to the dialog
-        /// </summary>
-        public override PropertyCollection OnCreateSavePropertyCollection()
+        private sealed class Loader(HeicFileTypePlusPlugin fileType) : PropertyBasedFileTypeLoader(fileType)
         {
-            Property[] props = new Property[]
+            protected override IFileTypeDocument OnLoad(IPropertyBasedFileTypeLoadContext context)
             {
+                IFileTypeDocument doc;
+
+                long originalStreamPosition = context.Input.Position;
+
+                try
+                {
+                    doc = HeicLoad.Load(context);
+                }
+                catch (NoFtypeBoxException ex)
+                {
+                    context.Input.Position = originalStreamPosition;
+
+                    IFileTypeInfo? fileTypeInfo = FormatDetection.TryGetFileTypeInfo(context.Input, this.Services);
+
+                    if (fileTypeInfo != null)
+                    {
+                        context.Input.Position = originalStreamPosition;
+                        doc = fileTypeInfo.CreateInstance().CreateLoader().Load(context.Input);
+                    }
+                    else
+                    {
+                        throw new FormatException(ex.Message);
+                    }
+                }
+
+                return doc;
+            }
+        }
+
+        protected override PropertyBasedFileTypeSaver OnCreatePropertyBasedSaver()
+        {
+            return new Saver(this);
+        }
+
+        private sealed class Saver(HeicFileTypePlusPlugin fileType) : PropertyBasedFileTypeSaver(fileType)
+        {
+            private enum PropertyNames
+            {
+                Quality,
+                Preset,
+                Tuning,
+                TUIntraDepth,
+                YUVChromaSubsampling,
+                ForumLink,
+                GitHubLink,
+                PluginVersion,
+                LibHeifVersion
+            }
+
+            /// <summary>
+            /// Add properties to the dialog
+            /// </summary>
+            protected override PropertyCollection OnCreateDefaultSaveProperties()
+            {
+                Property[] props = new Property[]
+                {
                 new Int32Property(PropertyNames.Quality, 90, 0, 100, false),
                 CreateChromaSubsampling(),
                 StaticListChoiceProperty.CreateForEnum(PropertyNames.Preset, EncoderPreset.Medium),
@@ -82,149 +130,114 @@ namespace HeicFileTypePlus
                 new UriProperty(PropertyNames.GitHubLink, new Uri("https://github.com/0xC0000054/pdn-heicfiletype-plus")),
                 new StringProperty(PropertyNames.PluginVersion),
                 new StringProperty(PropertyNames.LibHeifVersion),
-            };
+                };
 
-            return new PropertyCollection(props);
+                return new PropertyCollection(props);
 
-            static StaticListChoiceProperty CreateChromaSubsampling()
-            {
-                // The list is created manually because some of the YUVChromaSubsampling enumeration values
-                // are used for internal signaling.
-
-                object[] valueChoices = new object[]
+                static StaticListChoiceProperty CreateChromaSubsampling()
                 {
+                    // The list is created manually because some of the YUVChromaSubsampling enumeration values
+                    // are used for internal signaling.
+
+                    object[] valueChoices = new object[]
+                    {
                     YUVChromaSubsampling.Subsampling420,
                     YUVChromaSubsampling.Subsampling422,
                     YUVChromaSubsampling.Subsampling444
-                };
+                    };
 
-                int defaultChoiceIndex = Array.IndexOf(valueChoices, YUVChromaSubsampling.Subsampling422);
+                    int defaultChoiceIndex = Array.IndexOf(valueChoices, YUVChromaSubsampling.Subsampling422);
 
-                return new StaticListChoiceProperty(PropertyNames.YUVChromaSubsampling, valueChoices, defaultChoiceIndex);
-            }
+                    return new StaticListChoiceProperty(PropertyNames.YUVChromaSubsampling, valueChoices, defaultChoiceIndex);
+                }
 
-            static StaticListChoiceProperty CreateTuning()
-            {
-                // The list is created manually so that the None value appears first.
-
-                object[] valueChoices = new object[]
+                static StaticListChoiceProperty CreateTuning()
                 {
+                    // The list is created manually so that the None value appears first.
+
+                    object[] valueChoices = new object[]
+                    {
                     EncoderTuning.None,
                     EncoderTuning.PSNR,
                     EncoderTuning.SSIM,
                     EncoderTuning.FilmGrain,
                     EncoderTuning.FastDecode,
-                };
+                    };
 
-                int defaultChoiceIndex = 0;
+                    int defaultChoiceIndex = 0;
 
-                return new StaticListChoiceProperty(PropertyNames.Tuning, valueChoices, defaultChoiceIndex);
-            }
-        }
-
-        /// <summary>
-        /// Adapt properties in the dialog (DisplayName, ...)
-        /// </summary>
-        public override ControlInfo OnCreateSaveConfigUI(PropertyCollection props)
-        {
-            ControlInfo configUI = CreateDefaultSaveConfigUI(props);
-
-            PropertyControlInfo chromaSubsamplingInfo = configUI.FindControlForPropertyName(PropertyNames.YUVChromaSubsampling)!;
-            chromaSubsamplingInfo.ControlProperties[ControlInfoPropertyNames.DisplayName]!.Value = "Chroma Subsampling";
-            chromaSubsamplingInfo.SetValueDisplayName(YUVChromaSubsampling.Subsampling420, "4:2:0 (Best Compression)");
-            chromaSubsamplingInfo.SetValueDisplayName(YUVChromaSubsampling.Subsampling422, "4:2:2");
-            chromaSubsamplingInfo.SetValueDisplayName(YUVChromaSubsampling.Subsampling444, "4:4:4 (Best Quality)");
-
-            PropertyControlInfo presetInfo = configUI.FindControlForPropertyName(PropertyNames.Preset)!;
-            presetInfo.ControlProperties[ControlInfoPropertyNames.DisplayName]!.Value = "Encoding Speed / Quality";
-            presetInfo.SetValueDisplayName(EncoderPreset.SuperFast, "Super Fast");
-            presetInfo.SetValueDisplayName(EncoderPreset.VeryFast, "Very Fast");
-            presetInfo.SetValueDisplayName(EncoderPreset.Faster, "Faster");
-            presetInfo.SetValueDisplayName(EncoderPreset.Fast, "Fast");
-            presetInfo.SetValueDisplayName(EncoderPreset.Medium, "Medium");
-            presetInfo.SetValueDisplayName(EncoderPreset.Slow, "Slow");
-            presetInfo.SetValueDisplayName(EncoderPreset.Slower, "Slower");
-            presetInfo.SetValueDisplayName(EncoderPreset.VerySlow, "Very Slow");
-            presetInfo.SetValueDisplayName(EncoderPreset.Placebo, "Placebo");
-
-            configUI.SetPropertyControlValue(PropertyNames.Quality, ControlInfoPropertyNames.DisplayName, "Quality");
-
-            PropertyControlInfo tuningInfo = configUI.FindControlForPropertyName(PropertyNames.Tuning)!;
-            tuningInfo.ControlProperties[ControlInfoPropertyNames.DisplayName]!.Value = "Tuning";
-            tuningInfo.SetValueDisplayName(EncoderTuning.None, "None");
-            tuningInfo.SetValueDisplayName(EncoderTuning.PSNR, "PSNR");
-            tuningInfo.SetValueDisplayName(EncoderTuning.SSIM, "SSIM");
-            tuningInfo.SetValueDisplayName(EncoderTuning.FilmGrain, "Film Grain");
-            tuningInfo.SetValueDisplayName(EncoderTuning.FastDecode, "Fast Decode");
-
-            configUI.SetPropertyControlValue(PropertyNames.TUIntraDepth, ControlInfoPropertyNames.DisplayName, "TU Intra Depth");
-
-            PropertyControlInfo forumLinkInfo = configUI.FindControlForPropertyName(PropertyNames.ForumLink)!;
-            forumLinkInfo.ControlProperties[ControlInfoPropertyNames.DisplayName]!.Value = "More Info";
-            forumLinkInfo.ControlProperties[ControlInfoPropertyNames.Description]!.Value = "Forum Discussion";
-
-            PropertyControlInfo githubLinkInfo = configUI.FindControlForPropertyName(PropertyNames.GitHubLink)!;
-            githubLinkInfo.ControlProperties[ControlInfoPropertyNames.DisplayName]!.Value = string.Empty;
-            githubLinkInfo.ControlProperties[ControlInfoPropertyNames.Description]!.Value = "GitHub"; // GitHub is a brand name that should not be localized.
-
-            PropertyControlInfo pluginVersionInfo = configUI.FindControlForPropertyName(PropertyNames.PluginVersion)!;
-            pluginVersionInfo.ControlType.Value = PropertyControlType.Label;
-            pluginVersionInfo.ControlProperties[ControlInfoPropertyNames.DisplayName]!.Value = string.Empty;
-            pluginVersionInfo.ControlProperties[ControlInfoPropertyNames.Description]!.Value = VersionInfo.PluginVersion;
-
-            PropertyControlInfo libheifVersionInfo = configUI.FindControlForPropertyName(PropertyNames.LibHeifVersion)!;
-            libheifVersionInfo.ControlType.Value = PropertyControlType.Label;
-            libheifVersionInfo.ControlProperties[ControlInfoPropertyNames.DisplayName]!.Value = string.Empty;
-            libheifVersionInfo.ControlProperties[ControlInfoPropertyNames.Description]!.Value = VersionInfo.LibHeifVersion;
-
-            return configUI;
-        }
-
-        /// <summary>
-        /// Saves a document to a stream respecting the properties
-        /// </summary>
-        protected override void OnSaveT(Document input, Stream output, PropertyBasedSaveConfigToken token, Surface scratchSurface, ProgressEventHandler progressCallback)
-        {
-            int quality = token.GetProperty<Int32Property>(PropertyNames.Quality)!.Value;
-            YUVChromaSubsampling chromaSubsampling = (YUVChromaSubsampling)token.GetProperty(PropertyNames.YUVChromaSubsampling)!.Value!;
-            EncoderPreset preset = (EncoderPreset)token.GetProperty(PropertyNames.Preset)!.Value!;
-            EncoderTuning tuning = (EncoderTuning)token.GetProperty(PropertyNames.Tuning)!.Value!;
-            int tuIntraDepth = token.GetProperty<Int32Property>(PropertyNames.TUIntraDepth)!.Value;
-
-            HeicSave.Save(input, output, scratchSurface, quality, chromaSubsampling, preset, tuning, tuIntraDepth, progressCallback);
-        }
-
-        /// <summary>
-        /// Creates a document from a stream
-        /// </summary>
-        protected override Document OnLoad(Stream input)
-        {
-            Document doc;
-
-            long originalStreamPosition = input.Position;
-
-            try
-            {
-                doc = HeicLoad.Load(input);
-            }
-            catch (NoFtypeBoxException ex)
-            {
-                input.Position = originalStreamPosition;
-
-                IFileTypeInfo? fileTypeInfo = FormatDetection.TryGetFileTypeInfo(input, this.serviceProvider);
-
-                if (fileTypeInfo != null)
-                {
-                    input.Position = originalStreamPosition;
-                    doc = fileTypeInfo.GetInstance().Load(input);
-                }
-                else
-                {
-                    throw new FormatException(ex.Message);
+                    return new StaticListChoiceProperty(PropertyNames.Tuning, valueChoices, defaultChoiceIndex);
                 }
             }
 
-            return doc;
+            /// <summary>
+            /// Adapt properties in the dialog (DisplayName, ...)
+            /// </summary>
+            protected override ControlInfo OnCreateSaveOptionsUI(PropertyCollection props)
+            {
+                ControlInfo configUI = CreateDefaultSaveOptionsUI(props);
+
+                PropertyControlInfo chromaSubsamplingInfo = configUI.FindControlForPropertyName(PropertyNames.YUVChromaSubsampling)!;
+                chromaSubsamplingInfo.ControlProperties[ControlInfoPropertyNames.DisplayName]!.Value = "Chroma Subsampling";
+                chromaSubsamplingInfo.SetValueDisplayName(YUVChromaSubsampling.Subsampling420, "4:2:0 (Best Compression)");
+                chromaSubsamplingInfo.SetValueDisplayName(YUVChromaSubsampling.Subsampling422, "4:2:2");
+                chromaSubsamplingInfo.SetValueDisplayName(YUVChromaSubsampling.Subsampling444, "4:4:4 (Best Quality)");
+
+                PropertyControlInfo presetInfo = configUI.FindControlForPropertyName(PropertyNames.Preset)!;
+                presetInfo.ControlProperties[ControlInfoPropertyNames.DisplayName]!.Value = "Encoding Speed / Quality";
+                presetInfo.SetValueDisplayName(EncoderPreset.SuperFast, "Super Fast");
+                presetInfo.SetValueDisplayName(EncoderPreset.VeryFast, "Very Fast");
+                presetInfo.SetValueDisplayName(EncoderPreset.Faster, "Faster");
+                presetInfo.SetValueDisplayName(EncoderPreset.Fast, "Fast");
+                presetInfo.SetValueDisplayName(EncoderPreset.Medium, "Medium");
+                presetInfo.SetValueDisplayName(EncoderPreset.Slow, "Slow");
+                presetInfo.SetValueDisplayName(EncoderPreset.Slower, "Slower");
+                presetInfo.SetValueDisplayName(EncoderPreset.VerySlow, "Very Slow");
+                presetInfo.SetValueDisplayName(EncoderPreset.Placebo, "Placebo");
+
+                configUI.SetPropertyControlValue(PropertyNames.Quality, ControlInfoPropertyNames.DisplayName, "Quality");
+
+                PropertyControlInfo tuningInfo = configUI.FindControlForPropertyName(PropertyNames.Tuning)!;
+                tuningInfo.ControlProperties[ControlInfoPropertyNames.DisplayName]!.Value = "Tuning";
+                tuningInfo.SetValueDisplayName(EncoderTuning.None, "None");
+                tuningInfo.SetValueDisplayName(EncoderTuning.PSNR, "PSNR");
+                tuningInfo.SetValueDisplayName(EncoderTuning.SSIM, "SSIM");
+                tuningInfo.SetValueDisplayName(EncoderTuning.FilmGrain, "Film Grain");
+                tuningInfo.SetValueDisplayName(EncoderTuning.FastDecode, "Fast Decode");
+
+                configUI.SetPropertyControlValue(PropertyNames.TUIntraDepth, ControlInfoPropertyNames.DisplayName, "TU Intra Depth");
+
+                PropertyControlInfo forumLinkInfo = configUI.FindControlForPropertyName(PropertyNames.ForumLink)!;
+                forumLinkInfo.ControlProperties[ControlInfoPropertyNames.DisplayName]!.Value = "More Info";
+                forumLinkInfo.ControlProperties[ControlInfoPropertyNames.Description]!.Value = "Forum Discussion";
+
+                PropertyControlInfo githubLinkInfo = configUI.FindControlForPropertyName(PropertyNames.GitHubLink)!;
+                githubLinkInfo.ControlProperties[ControlInfoPropertyNames.DisplayName]!.Value = string.Empty;
+                githubLinkInfo.ControlProperties[ControlInfoPropertyNames.Description]!.Value = "GitHub"; // GitHub is a brand name that should not be localized.
+
+                PropertyControlInfo pluginVersionInfo = configUI.FindControlForPropertyName(PropertyNames.PluginVersion)!;
+                pluginVersionInfo.ControlType.Value = PropertyControlType.Label;
+                pluginVersionInfo.ControlProperties[ControlInfoPropertyNames.DisplayName]!.Value = string.Empty;
+                pluginVersionInfo.ControlProperties[ControlInfoPropertyNames.Description]!.Value = VersionInfo.PluginVersion;
+
+                PropertyControlInfo libheifVersionInfo = configUI.FindControlForPropertyName(PropertyNames.LibHeifVersion)!;
+                libheifVersionInfo.ControlType.Value = PropertyControlType.Label;
+                libheifVersionInfo.ControlProperties[ControlInfoPropertyNames.DisplayName]!.Value = string.Empty;
+                libheifVersionInfo.ControlProperties[ControlInfoPropertyNames.Description]!.Value = VersionInfo.LibHeifVersion;
+
+                return configUI;
+            }
+
+            protected override void OnSave(IPropertyBasedFileTypeSaveContext context)
+            {
+                int quality = context.Options.GetProperty<Int32Property>(PropertyNames.Quality)!.Value;
+                YUVChromaSubsampling chromaSubsampling = (YUVChromaSubsampling)context.Options.GetProperty(PropertyNames.YUVChromaSubsampling)!.Value!;
+                EncoderPreset preset = (EncoderPreset)context.Options.GetProperty(PropertyNames.Preset)!.Value!;
+                EncoderTuning tuning = (EncoderTuning)context.Options.GetProperty(PropertyNames.Tuning)!.Value!;
+                int tuIntraDepth = context.Options.GetProperty<Int32Property>(PropertyNames.TUIntraDepth)!.Value;
+
+                HeicSave.Save(context.Document, context.Output, quality, chromaSubsampling, preset, tuning, tuIntraDepth, context.ProgressCallback);
+            }
         }
     }
 }

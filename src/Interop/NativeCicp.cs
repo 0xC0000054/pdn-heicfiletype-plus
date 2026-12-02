@@ -16,17 +16,26 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
+using PaintDotNet.Imaging;
 using System.Runtime.InteropServices;
 
 namespace HeicFileTypePlus.Interop
 {
     [StructLayout(LayoutKind.Sequential)]
-    internal struct CICPColorData
+    internal struct NativeCicp(CicpColorSpace managed)
     {
-        public CICPColorPrimaries colorPrimaries;
-        public CICPTransferCharacteristics transferCharacteristics;
-        public CICPMatrixCoefficients matrixCoefficients;
-        [MarshalAs(UnmanagedType.U1)]
-        public bool fullRange;
+        public byte colorPrimaries = (byte)managed.ColorPrimaries;
+        public byte transferCharacteristics = (byte)managed.TransferCharacteristics;
+        public byte matrixCoefficients = (byte)managed.MatrixCoefficients;
+        public byte videoFullRangeFlag = (byte)(managed.VideoFullRangeFlag == CicpVideoFullRangeFlag.Full ? 1 : 0);
+
+        public readonly CicpColorSpace ConvertToManaged()
+        {
+            return new CicpColorSpace(
+                (CicpColorPrimaries)this.colorPrimaries,
+                (CicpTransferCharacteristics)this.transferCharacteristics,
+                (CicpMatrixCoefficients)this.matrixCoefficients,
+                this.videoFullRangeFlag != 0 ? CicpVideoFullRangeFlag.Full : CicpVideoFullRangeFlag.Narrow);
+        }
     }
 }

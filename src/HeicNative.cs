@@ -18,6 +18,8 @@
 
 using HeicFileTypePlus.Interop;
 using PaintDotNet;
+using PaintDotNet.FileTypes;
+using PaintDotNet.Imaging;
 using System;
 using System.Globalization;
 using System.IO;
@@ -282,17 +284,19 @@ namespace HeicFileTypePlus
             }
         }
 
-        internal static void GetCICPColorData(SafeHeifImageHandle imageHandle, out CICPColorData colorData)
+        internal static void GetCICPColorData(SafeHeifImageHandle imageHandle, out CicpColorSpace colorData)
         {
             Status status;
 
+            NativeCicp nativeCicp;
+
             if (RuntimeInformation.ProcessArchitecture == Architecture.X64)
             {
-                status = HeicIO_x64.GetCICPColorData(imageHandle, out colorData);
+                status = HeicIO_x64.GetCICPColorData(imageHandle, out nativeCicp);
             }
             else if (RuntimeInformation.ProcessArchitecture == Architecture.Arm64)
             {
-                status = HeicIO_ARM64.GetCICPColorData(imageHandle, out colorData);
+                status = HeicIO_ARM64.GetCICPColorData(imageHandle, out nativeCicp);
             }
             else
             {
@@ -303,6 +307,8 @@ namespace HeicFileTypePlus
             {
                 HandleReadError(status);
             }
+
+            colorData = nativeCicp.ConvertToManaged();
         }
 
         internal static bool GetMetadataId(SafeHeifImageHandle imageHandle, MetadataType type, out uint id)
@@ -384,30 +390,32 @@ namespace HeicFileTypePlus
             }
         }
 
-        internal static unsafe void SaveToFile(Surface surface,
+        internal static unsafe void SaveToFile(IFileTypeBitmapLock<ColorBgra32> compositeLock,
                                                EncoderOptions options,
                                                EncoderMetadata metadata,
-                                               ref CICPColorData colorData,
+                                               in CicpColorSpace colorData,
                                                HeifFileIO fileIO,
                                                HeifProgressCallback progressCallback)
         {
             BitmapData bitmapData = new()
             {
-                scan0 = (byte*)surface.Scan0.VoidStar,
-                width = surface.Width,
-                height = surface.Height,
-                stride = surface.Stride
+                scan0 = (byte*)compositeLock.Buffer,
+                width = compositeLock.Size.Width,
+                height = compositeLock.Size.Height,
+                stride = compositeLock.BufferStride
             };
+
+            NativeCicp nativeCicp = new(colorData);
 
             Status status;
 
             if (RuntimeInformation.ProcessArchitecture == Architecture.X64)
             {
-                status = HeicIO_x64.SaveToFile(ref bitmapData, options, metadata, ref colorData, fileIO.IOCallbacksHandle, progressCallback);
+                status = HeicIO_x64.SaveToFile(in bitmapData, options, metadata, in nativeCicp, fileIO.IOCallbacksHandle, progressCallback);
             }
             else if (RuntimeInformation.ProcessArchitecture == Architecture.Arm64)
             {
-                status = HeicIO_ARM64.SaveToFile(ref bitmapData, options, metadata, ref colorData, fileIO.IOCallbacksHandle, progressCallback);
+                status = HeicIO_ARM64.SaveToFile(in bitmapData, options, metadata, in nativeCicp, fileIO.IOCallbacksHandle, progressCallback);
             }
             else
             {

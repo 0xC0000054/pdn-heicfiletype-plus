@@ -16,8 +16,10 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
+using PaintDotNet.Imaging;
 using System;
 using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.Marshalling;
 
 namespace HeicFileTypePlus.Interop
 {
@@ -69,7 +71,8 @@ namespace HeicFileTypePlus.Interop
         internal static extern Status GetICCProfile(SafeHeifImageHandle imageHandle, byte[] buffer, nuint bufferSize);
 
         [DllImport(DllName, CallingConvention = CallingConvention.StdCall)]
-        internal static extern Status GetCICPColorData(SafeHeifImageHandle imageHandle, out CICPColorData colorData);
+        internal static extern Status GetCICPColorData(SafeHeifImageHandle imageHandle,
+                                                       out NativeCicp cicp);
 
         [DllImport(DllName, CallingConvention = CallingConvention.StdCall)]
         internal static extern Status GetMetadataId(SafeHeifImageHandle imageHandle, MetadataType type, out uint id);
@@ -81,10 +84,10 @@ namespace HeicFileTypePlus.Interop
         internal static extern Status GetMetadata(SafeHeifImageHandle imageHandle, uint id, byte[] buffer, nuint bufferSize);
 
         [DllImport(DllName, CallingConvention = CallingConvention.StdCall)]
-        internal static extern Status SaveToFile([In] ref BitmapData bitmapData,
+        internal static extern Status SaveToFile(in BitmapData bitmapData,
                                                  EncoderOptions options,
                                                  [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(EncoderMetadataCustomMarshaler))] EncoderMetadata metadata,
-                                                 [In] ref CICPColorData colorData,
+                                                 in NativeCicp cicp,
                                                  SafeHandle callbacks,
                                                  [MarshalAs(UnmanagedType.FunctionPtr)] HeifProgressCallback progressCallback);
 

@@ -19,36 +19,38 @@
 using HeicFileTypePlus.Interop;
 using PaintDotNet;
 using PaintDotNet.Imaging;
-using PaintDotNet.Rendering;
 using System;
 
 namespace HeicFileTypePlus.Decoding
 {
     internal static class MonochromeImageDecoder
     {
-        public static void SetImageData(
+        public static IBitmap CopyFromHeifImage(
             IImagingFactory factory,
-            HeifImage heifImage,
-            Surface output)
+            HeifImage heifImage)
         {
             int bitDepth = heifImage.BitDepth;
             bool hasAlpha = heifImage.HasAlphaChannel;
             bool isAlphaPremultiplied = heifImage.IsAlphaChannelPremultiplied;
 
+            IBitmap bitmap;
+
             if (bitDepth == 8)
             {
                 if (hasAlpha)
                 {
-                    SetImageDataGrayAlpha8(heifImage, output);
-
                     if (isAlphaPremultiplied)
                     {
-                        output.ConvertFromPremultipliedAlpha();
+                        bitmap = CopyGrayAlphaToRgbaBitmap<ColorGray8, ColorGray8, ColorPrgba32>(factory, heifImage);
+                    }
+                    else
+                    {
+                        bitmap = CopyGrayAlphaToRgbaBitmap<ColorGray8, ColorGray8, ColorRgba32>(factory, heifImage);
                     }
                 }
                 else
                 {
-                    SetImageDataGray8(heifImage, output);
+                    bitmap = CopyGrayToRgbBitmap<ColorGray8, ColorRgb24>(heifImage);
                 }
             }
             else
@@ -58,305 +60,75 @@ namespace HeicFileTypePlus.Decoding
                     throw new FormatException($"Unsupported HEIF image bit depth: {bitDepth}.");
                 }
 
-                HDRFormat hdrFormat = heifImage.HDRFormat;
+                HighBitDepthExpansion highBitDepthExpansion = new(bitDepth);
 
-                // PQ is the only HEIF HDR format that supports monochrome images.
-                if (hdrFormat == HDRFormat.PQ)
+                if (hasAlpha)
                 {
-                    if (hasAlpha)
+                    if (isAlphaPremultiplied)
                     {
-                        using (IBitmap<ColorRgba128Float> tempImage = factory.CreateBitmap<ColorRgba128Float>(heifImage.Width, heifImage.Height))
-                        {
-                            SetImageDataGrayAlpha32(heifImage, tempImage);
-
-                            if (isAlphaPremultiplied)
-                            {
-                                // Cast the image to ColorPrgba128Float to make Direct2D/WIC handle the conversion to straight alpha.
-                                using (IBitmap<ColorPrgba128Float> asPrgba = tempImage.Cast<ColorPrgba128Float>())
-                                {
-                                    HighBitDepthConversion.HdrImageToBgra32(factory, asPrgba, hdrFormat, output);
-                                }
-                            }
-                            else
-                            {
-                                HighBitDepthConversion.HdrImageToBgra32(factory, tempImage, hdrFormat, output);
-                            }
-                        }
+                        bitmap = CopyGrayAlphaToRgbaBitmap<ColorGray16, ColorGray16, ColorPrgba64>(factory, heifImage);
                     }
                     else
                     {
-                        using (IBitmap<ColorRgb96Float> tempImage = factory.CreateBitmap<ColorRgb96Float>(heifImage.Width, heifImage.Height))
-                        {
-                            SetImageDataGray32(heifImage, tempImage);
-                            HighBitDepthConversion.HdrImageToBgra32(factory, tempImage, hdrFormat, output);
-                        }
+                        bitmap = CopyGrayAlphaToRgbaBitmap<ColorGray16, ColorGray16, ColorRgba64>(factory, heifImage);
                     }
+                    highBitDepthExpansion.ExpandRgba(bitmap.Cast<ColorRgba64>());
                 }
                 else
                 {
-                    if (hasAlpha)
-                    {
-                        using (IBitmap<ColorRgba64> tempImage = factory.CreateBitmap<ColorRgba64>(heifImage.Width, heifImage.Height))
-                        {
-                            SetImageDataGrayAlpha16(heifImage, tempImage);
-
-                            if (isAlphaPremultiplied)
-                            {
-                                // Cast the image to ColorPrgba64 to make WIC handle the conversion to straight alpha.
-                                using (IBitmap<ColorPrgba64> asPrgba = tempImage.Cast<ColorPrgba64>())
-                                {
-                                    HighBitDepthConversion.SdrImageToBgra32(factory, tempImage, output);
-                                }
-                            }
-                            else
-                            {
-                                HighBitDepthConversion.SdrImageToBgra32(factory, tempImage, output);
-                            }
-                        }
-                    }
-                    else
-                    {
-                        using (IBitmap<ColorRgb48> tempImage = factory.CreateBitmap<ColorRgb48>(heifImage.Width, heifImage.Height))
-                        {
-                            SetImageDataGray16(heifImage, tempImage);
-                            HighBitDepthConversion.SdrImageToBgra32(factory, tempImage, output);
-                        }
-                    }
+                    bitmap = CopyGrayToRgbBitmap<ColorGray16, ColorRgb48>(heifImage);
+                    highBitDepthExpansion.ExpandRgb(bitmap.Cast<ColorRgb48>());
                 }
             }
+
+            return bitmap;
         }
 
-        private static unsafe void SetImageDataGray8(HeifImage heifImage, Surface output)
+        private static unsafe IBitmap<TPixelRgb> CopyGrayToRgbBitmap<TPixelGray, TPixelRgb>
+            (HeifImage heifImage)
+            where TPixelGray : unmanaged, INaturalPixelInfo
+            where TPixelRgb : unmanaged, INaturalPixelInfo
         {
             HeifImageChannel grayChannel = heifImage.GetChannel(HeifChannel.Y);
 
-            byte* grayScan0 = grayChannel.scan0;
-            nint grayStride = grayChannel.stride;
+            // PDN doesn't support Gray8 formats yet, so we convert to RGB ourselves
+            RegionPtr<TPixelGray> grayRegionPtr = new(
+                (TPixelGray*)grayChannel.scan0,
+                heifImage.Width,
+                heifImage.Height,
+                grayChannel.stride);
 
-            RegionPtr<ColorBgra32> destRegion = output.AsRegionPtr().Cast<ColorBgra32>();
-
-            int width = heifImage.Width;
-            int height = heifImage.Height;
-
-            for (int y = 0; y < height; y++)
-            {
-                byte* src = grayScan0 + (y * grayStride);
-                ColorBgra32* dst = destRegion.Rows[y].Ptr;
-
-                for (int x = 0; x < width; x++)
-                {
-                    byte gray = *src;
-
-                    dst->B = gray;
-                    dst->G = gray;
-                    dst->R = gray;
-                    dst->A = 255;
-
-                    src++;
-                    dst++;
-                }
-            }
+            using IBitmapSource<TPixelGray> grayBitmap = new RegionPtrBitmapSource<TPixelGray>(grayRegionPtr);
+            using IBitmapSource<TPixelRgb> rgbBitmap = grayBitmap.CreateFormatConverter<TPixelRgb>();
+            return rgbBitmap.ToBitmap();
         }
 
-        private static unsafe void SetImageDataGrayAlpha8(HeifImage heifImage, Surface output)
+
+        private static unsafe IBitmap<TPixelRgba> CopyGrayAlphaToRgbaBitmap<TPixelGray, TPixelAlpha, TPixelRgba>
+            (IImagingFactory imagingFactory, HeifImage heifImage)
+            where TPixelGray : unmanaged, INaturalPixelInfo
+            where TPixelAlpha : unmanaged, INaturalPixelInfo
+            where TPixelRgba : unmanaged, INaturalPixelInfo
         {
             HeifImageChannel grayChannel = heifImage.GetChannel(HeifChannel.Y);
             HeifImageChannel alphaChannel = heifImage.GetChannel(HeifChannel.Alpha);
 
-            byte* grayScan0 = grayChannel.scan0;
-            nint grayStride = grayChannel.stride;
+            RegionPtr<TPixelGray> grayRegionPtr = new(
+                (TPixelGray*)grayChannel.scan0,
+                heifImage.Width,
+                heifImage.Height,
+                grayChannel.stride);
 
-            byte* alphaScan0 = alphaChannel.scan0;
-            nint alphaStride = alphaChannel.stride;
+            RegionPtr<TPixelAlpha> alphaRegionPtr = new(
+                (TPixelAlpha*)alphaChannel.scan0,
+                heifImage.Width,
+                heifImage.Height,
+                alphaChannel.stride);
 
-            RegionPtr<ColorBgra32> destRegion = output.AsRegionPtr().Cast<ColorBgra32>();
-
-            int width = heifImage.Width;
-            int height = heifImage.Height;
-
-            for (int y = 0; y < height; y++)
-            {
-                byte* graySrc = grayScan0 + (y * grayStride);
-                byte* alphaSrc = alphaScan0 + (y * alphaStride);
-
-                ColorBgra32* dst = destRegion.Rows[y].Ptr;
-
-                for (int x = 0; x < width; x++)
-                {
-                    byte gray = *graySrc;
-
-                    dst->B = gray;
-                    dst->G = gray;
-                    dst->R = gray;
-                    dst->A = *alphaSrc;
-
-                    graySrc++;
-                    alphaSrc++;
-                    dst++;
-                }
-            }
-        }
-
-        private static unsafe void SetImageDataGray16(HeifImage heifImage, IBitmap<ColorRgb48> output)
-        {
-            HighBitDepthExpansionSDR bitDepthExpansion = new(heifImage.BitDepth);
-
-            HeifImageChannel grayChannel = heifImage.GetChannel(HeifChannel.Y);
-
-            byte* grayScan0 = grayChannel.scan0;
-            nint grayStride = grayChannel.stride;
-
-            using (IBitmapLock<ColorRgb48> bitmapLock = output.Lock(BitmapLockOptions.ReadWrite))
-            {
-                RegionPtr<ColorRgb48> destRegion = bitmapLock.AsRegionPtr();
-
-                int width = heifImage.Width;
-                int height = heifImage.Height;
-
-                for (int y = 0; y < height; y++)
-                {
-                    ushort* src = (ushort*)(grayScan0 + (y * grayStride));
-                    ColorRgb48* dst = destRegion.Rows[y].Ptr;
-
-                    for (int x = 0; x < width; x++)
-                    {
-                        ushort gray = bitDepthExpansion.GetExpandedValue(*src);
-
-                        dst->R = gray;
-                        dst->G = gray;
-                        dst->B = gray;
-
-                        src++;
-                        dst++;
-                    }
-                }
-            }
-        }
-
-        private static unsafe void SetImageDataGrayAlpha16(HeifImage heifImage, IBitmap<ColorRgba64> output)
-        {
-            HighBitDepthExpansionSDR bitDepthExpansion = new(heifImage.BitDepth);
-
-            HeifImageChannel grayChannel = heifImage.GetChannel(HeifChannel.Y);
-            HeifImageChannel alphaChannel = heifImage.GetChannel(HeifChannel.Alpha);
-
-            byte* grayScan0 = grayChannel.scan0;
-            nint grayStride = grayChannel.stride;
-
-            byte* alphaScan0 = alphaChannel.scan0;
-            nint alphaStride = alphaChannel.stride;
-
-            using (IBitmapLock<ColorRgba64> bitmapLock = output.Lock(BitmapLockOptions.ReadWrite))
-            {
-                RegionPtr<ColorRgba64> destRegion = bitmapLock.AsRegionPtr();
-
-                int width = heifImage.Width;
-                int height = heifImage.Height;
-
-                for (int y = 0; y < height; y++)
-                {
-                    ushort* graySrc = (ushort*)(grayScan0 + (y * grayStride));
-                    ushort* alphaSrc = (ushort*)(alphaScan0 + (y * alphaStride));
-
-                    ColorRgba64* dst = destRegion.Rows[y].Ptr;
-
-                    for (int x = 0; x < width; x++)
-                    {
-                        ushort gray = bitDepthExpansion.GetExpandedValue(*graySrc);
-                        ushort alpha = bitDepthExpansion.GetExpandedValue(*alphaSrc);
-
-                        dst->R = gray;
-                        dst->G = gray;
-                        dst->B = gray;
-                        dst->A = alpha;
-
-                        graySrc++;
-                        alphaSrc++;
-                        dst++;
-                    }
-                }
-            }
-        }
-
-        private static unsafe void SetImageDataGray32(HeifImage heifImage, IBitmap<ColorRgb96Float> output)
-        {
-            HighBitDepthExpansionHDR bitDepthExpansion = new(heifImage.BitDepth);
-
-            HeifImageChannel grayChannel = heifImage.GetChannel(HeifChannel.Y);
-
-            byte* grayScan0 = grayChannel.scan0;
-            nint grayStride = grayChannel.stride;
-
-            using (IBitmapLock<ColorRgb96Float> bitmapLock = output.Lock(BitmapLockOptions.ReadWrite))
-            {
-                RegionPtr<ColorRgb96Float> destRegion = bitmapLock.AsRegionPtr();
-
-                int width = heifImage.Width;
-                int height = heifImage.Height;
-
-                for (int y = 0; y < height; y++)
-                {
-                    ushort* src = (ushort*)(grayScan0 + (y * grayStride));
-                    ColorRgb96Float* dst = destRegion.Rows[y].Ptr;
-
-                    for (int x = 0; x < width; x++)
-                    {
-                        float gray = bitDepthExpansion.GetExpandedValue(*src);
-
-                        dst->B = gray;
-                        dst->G = gray;
-                        dst->R = gray;
-
-                        src++;
-                        dst++;
-                    }
-                }
-            }
-        }
-
-        private static unsafe void SetImageDataGrayAlpha32(HeifImage heifImage, IBitmap<ColorRgba128Float> output)
-        {
-            HighBitDepthExpansionHDR bitDepthExpansion = new(heifImage.BitDepth);
-
-            HeifImageChannel grayChannel = heifImage.GetChannel(HeifChannel.Y);
-            HeifImageChannel alphaChannel = heifImage.GetChannel(HeifChannel.Alpha);
-
-            byte* grayScan0 = grayChannel.scan0;
-            nint grayStride = grayChannel.stride;
-
-            byte* alphaScan0 = alphaChannel.scan0;
-            nint alphaStride = alphaChannel.stride;
-
-            using (IBitmapLock<ColorRgba128Float> bitmapLock = output.Lock(BitmapLockOptions.ReadWrite))
-            {
-                RegionPtr<ColorRgba128Float> destRegion = bitmapLock.AsRegionPtr();
-
-                int width = heifImage.Width;
-                int height = heifImage.Height;
-
-                for (int y = 0; y < height; y++)
-                {
-                    ushort* graySrc = (ushort*)(grayScan0 + (y * grayStride));
-                    ushort* alphaSrc = (ushort*)(alphaScan0 + (y * alphaStride));
-
-                    ColorRgba128Float* dst = destRegion.Rows[y].Ptr;
-
-                    for (int x = 0; x < width; x++)
-                    {
-                        float gray = bitDepthExpansion.GetExpandedValue(*graySrc);
-                        float alpha = bitDepthExpansion.GetExpandedValue(*alphaSrc);
-
-                        dst->B = gray;
-                        dst->G = gray;
-                        dst->R = gray;
-                        dst->A = alpha;
-
-                        graySrc++;
-                        alphaSrc++;
-                        dst++;
-                    }
-                }
-            }
-        }
+            using IBitmapSource<TPixelGray> grayBitmap = new RegionPtrBitmapSource<TPixelGray>(grayRegionPtr);
+            using IBitmapSource<TPixelAlpha> alphaBitmap = new RegionPtrBitmapSource<TPixelAlpha>(alphaRegionPtr);
+            using IBitmapSource<TPixelRgba> rgbaBitmap = imagingFactory.CreateBitmapFromChannels<TPixelRgba>(grayBitmap, grayBitmap, grayBitmap, alphaBitmap);
+            return rgbaBitmap.ToBitmap();
+        }        
     }
 }

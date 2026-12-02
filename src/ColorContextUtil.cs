@@ -17,7 +17,6 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 using HeicFileTypePlus.ICCProfile;
-using HeicFileTypePlus.Interop;
 using PaintDotNet.Imaging;
 using System;
 
@@ -25,34 +24,6 @@ namespace HeicFileTypePlus
 {
     internal static class ColorContextUtil
     {
-        public static IColorContext? TryCreateFromCICP(CICPColorData colorData, IImagingFactory imagingFactory)
-        {
-            IColorContext? colorContext = null;
-
-            if (colorData.colorPrimaries == CICPColorPrimaries.BT709)
-            {
-                switch (colorData.transferCharacteristics)
-                {
-                    case CICPTransferCharacteristics.Linear:
-                        colorContext = imagingFactory.CreateColorContext(KnownColorSpace.ScRgb);
-                        break;
-                    case CICPTransferCharacteristics.Srgb:
-                        colorContext = imagingFactory.CreateColorContext(KnownColorSpace.Srgb);
-                        break;
-                }
-            }
-            else if (colorData.colorPrimaries == CICPColorPrimaries.Smpte432)
-            {
-                // DisplayP3 uses SMPTE EG 432-1 primaries with the sRGB transfer curve.
-                if (colorData.transferCharacteristics == CICPTransferCharacteristics.Srgb)
-                {
-                    colorContext = imagingFactory.CreateColorContext(KnownColorSpace.DisplayP3);
-                }
-            }
-
-            return colorContext;
-        }
-
         public static IColorContext? TryCreateFromRgbProfile(ReadOnlySpan<byte> profileBytes, IImagingFactory imagingFactory)
         {
             IColorContext? colorContext = null;

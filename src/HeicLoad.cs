@@ -20,166 +20,196 @@ using HeicFileTypePlus.Decoding;
 using HeicFileTypePlus.Exif;
 using HeicFileTypePlus.Interop;
 using PaintDotNet;
+using PaintDotNet.Direct2D1;
+using PaintDotNet.FileTypes;
 using PaintDotNet.Imaging;
 using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using System.Reflection.Metadata;
+using System.Xml.Linq;
 
 namespace HeicFileTypePlus
 {
     internal static class HeicLoad
     {
-        public static Document Load(Stream input)
+        public static IFileTypeDocument Load(IPropertyBasedFileTypeLoadContext fileTypeLoadContext)
         {
-            Document? doc = null;
+            IFileTypeDocument? document = null;
 
             using (IImagingFactory imagingFactory = ImagingFactory.CreateRef())
-            using (HeifFileIO fileIO = new(input, leaveOpen: true))
+            using (HeifFileIO fileIO = new(fileTypeLoadContext.Input, leaveOpen: true))
             using (SafeHeifContext context = HeicNative.CreateContext())
             {
                 HeicNative.LoadFileIntoContext(context, fileIO);
 
+                IFileTypeDocumentFactory factory = fileTypeLoadContext.Factory;
+
                 HeifImageHandle? primaryImageHandle = null;
-                Surface? surface = null;
-                bool disposeSurface = true;
+                IBitmap? decoderLayerBitmap = null;
+                IBitmapSource? bitmapLayerSource = null;
+                IColorContext? documentColorContext = null;
 
                 try
                 {
                     primaryImageHandle = HeicNative.GetPrimaryImage(context);
-
-                    surface = new Surface(primaryImageHandle.Width, primaryImageHandle.Height);
+                    HeifColorSpace heifColorSpace = HeifColorSpace.Undefined;
+                    HeifChroma heifChroma = HeifChroma.Undefined;
 
                     using (HeifImage image = primaryImageHandle.Decode(HeifColorSpace.Undefined, HeifChroma.Undefined))
                     {
-                        switch (image.ColorSpace)
+                        decoderLayerBitmap = image.ColorSpace switch
                         {
-                            case HeifColorSpace.YCbCr:
-                                YCbCrImageDecoder.SetImageData(imagingFactory, primaryImageHandle, surface);
-                                break;
-                            case HeifColorSpace.Rgb:
-                                RgbImageDecoder.SetImageData(imagingFactory, image, surface);
-                                break;
-                            case HeifColorSpace.Monochrome:
-                                MonochromeImageDecoder.SetImageData(imagingFactory, image, surface);
-                                break;
-                            case HeifColorSpace.Undefined:
-                            default:
-                                throw new FormatException("Unknown HEIF image color space.");
+                            HeifColorSpace.YCbCr => YCbCrImageDecoder.CopyFromHeifImage(imagingFactory, primaryImageHandle),
+                            HeifColorSpace.Rgb => RgbImageDecoder.CopyFromHeifImage(imagingFactory, image),
+                            HeifColorSpace.Monochrome => MonochromeImageDecoder.CopyFromHeifImage(imagingFactory, image),
+                            _ => throw new FormatException("Unknown HEIF image color space."),
+                        };
+                        heifColorSpace = image.ColorSpace;
+                        heifChroma = image.Chroma;
+                    }
+
+                    bool isHdrDocument = false;
+
+                    CicpColorSpace? cicpColorSpace = primaryImageHandle.CicpColorSpace;
+
+                    bool isHdrTransfer = primaryImageHandle.BitDepth > 8
+                        && cicpColorSpace.HasValue
+                        && cicpColorSpace.Value.TransferCharacteristics
+                        is CicpTransferCharacteristics.SmpteSt2084PQ
+                        or CicpTransferCharacteristics.AribStdB67Hlg;
+
+                    if (isHdrTransfer)
+                    {
+                        CicpColorSpace cicp = cicpColorSpace!.Value;
+
+                        // Decode the HDR (PQ/HLG) content to linear-light and keep it as an HDR document, instead of
+                        // flattening it to SDR at load. The output is tagged with the linearized form of the gamut-
+                        // appropriate working space (e.g. BT.2020 -> BT.2020 linear), and the document is flagged as
+                        // HDR so Paint.NET tone-maps it when importing as or exporting to SDR.
+                        using IColorContext recommendedColorContext = imagingFactory.CreateColorContext(cicp.RecommendedColorSpace);
+                        documentColorContext = imagingFactory.TryCreateLinearizedColorContext(recommendedColorContext);
+                        // If for some reason the color context can't be linearized (shouldn't be possible), fallback to scRGB.
+                        documentColorContext ??= imagingFactory.CreateColorContext(CicpColorSpaces.ScRgb);
+
+                        bitmapLayerSource = decoderLayerBitmap.CreateColorTransformer<ColorRgba128Float>(cicp, documentColorContext);
+                        isHdrDocument = true;
+                    }
+                    else if (cicpColorSpace.HasValue
+                        && cicpColorSpace.Value.CanCreateColorContext
+                        && factory.SupportedPixelFormats.Contains(decoderLayerBitmap.PixelFormat))
+                    {
+                        // SDR CICP + CanCreateColorContext: the pixels are already in this color space, so just tag them
+                        // with a matching color profile synthesized from the CICP code points.
+                        documentColorContext = imagingFactory.CreateColorContext(cicpColorSpace.Value);
+                        bitmapLayerSource = decoderLayerBitmap.CreateRef();
+                    }
+                    else if (cicpColorSpace.HasValue
+                        && cicpColorSpace.Value.CanColorTransformFrom
+                        && factory.SupportedPixelFormats.Contains(decoderLayerBitmap.PixelFormat))
+                    {
+                        // SDR CICP + CanColorTransformFrom: the pixels need to be transformed to a color space that is ICC compatible.
+                        // This shouldn't happen in practice, but I'm including this for robustness.
+                        documentColorContext = imagingFactory.CreateColorContext(cicpColorSpace.Value.RecommendedColorSpace);
+                        bitmapLayerSource = decoderLayerBitmap.CreateColorTransformer(cicpColorSpace.Value, documentColorContext, decoderLayerBitmap.PixelFormat);
+                    }
+                    else if (factory.SupportedPixelFormats.Contains(decoderLayerBitmap.PixelFormat))
+                    {
+                        // Gray, an embedded ICC profile, or an untagged image: use whatever
+                        // color context the decoder produced.
+
+                        if (primaryImageHandle.ColorProfileType == ImageHandleColorProfileType.Icc)
+                        {
+                            byte[]? iccProfile = primaryImageHandle.GetIccProfile();
+
+                            if (iccProfile != null)
+                            {
+                                documentColorContext = ColorContextUtil.TryCreateFromRgbProfile(iccProfile, imagingFactory);
+                            }
+                        }
+
+                        bitmapLayerSource = decoderLayerBitmap.CreateRef();
+                    }
+                    else
+                    {
+                        if (cicpColorSpace.HasValue)
+                        {
+                            throw new FormatException($"Unsupported format: {heifColorSpace}, {heifChroma}, CICP: {cicpColorSpace.Value}");
+                        }
+                        else
+                        {
+                            throw new FormatException($"Unsupported format: {heifColorSpace}, {heifChroma}");
                         }
                     }
 
-                    doc = new Document(surface.Width, surface.Height);
-                    AddMetadataToDocument(doc, primaryImageHandle, imagingFactory);
-                    doc.Layers.Add(Layer.CreateBackgroundLayer(surface, true));
-                    disposeSurface = false;
+                    document = factory.CreateDocument(bitmapLayerSource.Size, bitmapLayerSource.PixelFormat);
+
+                    byte[]? exifData = primaryImageHandle.GetExif();
+
+                    if (exifData != null)
+                    {
+                        ExifValueCollection? metadataEntries = TryParseExifData(exifData);
+
+                        if (metadataEntries != null)
+                        {
+                            metadataEntries.Remove(ExifPropertyKeys.Image.InterColorProfile.Path);
+                            // The HEIF specification states that the EXIF orientation tag is only
+                            // informational and should not be used to rotate the image.
+                            // See https://github.com/strukturag/libheif/issues/227#issuecomment-642165942
+                            metadataEntries.Remove(ExifPropertyKeys.Image.Orientation.Path);
+
+                            using (IFileTypeExifMetadataTransaction exifTx = document.Metadata.Exif.CreateTransaction())
+                            {
+                                exifTx.SetItems(metadataEntries);
+                            }
+                        }
+                    }
+
+                    byte[]? xmpData = primaryImageHandle.GetXmp();
+
+                    if (xmpData != null)
+                    {
+                        XmpPacket? packet = XmpPacket.TryParse(xmpData);
+
+                        if (packet != null)
+                        {
+                            using (IFileTypeXmpMetadataTransaction xmpTx = document.Metadata.Xmp.CreateTransaction())
+                            {
+                                xmpTx.XmpPacket = packet;
+                            }
+                        }
+                    }
+
+                    if (isHdrDocument)
+                    {
+                        using (var hdrTx = document.Metadata.Hdr.CreateTransaction())
+                        {
+                            hdrTx.IsHdrDocument = true;
+                        }
+                    }
+
+                    using (IFileTypeBitmapLayer bitmapLayer = document.CreateBitmapLayer())
+                    {
+                        document.Layers.Add(bitmapLayer);
+
+                        using (IFileTypeBitmapSink bitmapLayerSink = bitmapLayer.GetBitmap())
+                        {
+                            bitmapLayerSink.WriteSource(bitmapLayerSource);
+                        }
+                    }
                 }
                 finally
                 {
                     primaryImageHandle?.Dispose();
-
-                    if (disposeSurface)
-                    {
-                        surface?.Dispose();
-                    }
+                    decoderLayerBitmap?.Dispose();
+                    bitmapLayerSource?.Dispose();
+                    documentColorContext?.Dispose();
                 }
             }
 
-            return doc;
-        }
-
-
-        private static void AddMetadataToDocument(
-            Document document,
-            HeifImageHandle primaryImageHandle,
-            IImagingFactory imagingFactory)
-        {
-            byte[]? exifData = primaryImageHandle.GetExif();
-
-            if (exifData != null)
-            {
-                ExifValueCollection? metadataEntries = TryParseExifData(exifData);
-
-                if (metadataEntries != null)
-                {
-                    metadataEntries.Remove(ExifPropertyKeys.Image.InterColorProfile.Path);
-                    // The HEIF specification states that the EXIF orientation tag is only
-                    // informational and should not be used to rotate the image.
-                    // See https://github.com/strukturag/libheif/issues/227#issuecomment-642165942
-                    metadataEntries.Remove(ExifPropertyKeys.Image.Orientation.Path);
-
-                    foreach (KeyValuePair<ExifPropertyPath, ExifValue> item in metadataEntries)
-                    {
-                        ExifPropertyPath path = item.Key;
-
-                        document.Metadata.AddExifPropertyItem(path.Section, path.TagID, item.Value);
-                    }
-                }
-            }
-
-            if (primaryImageHandle.HDRFormat != HDRFormat.None)
-            {
-                using (IColorContext context = imagingFactory.CreateColorContext(KnownColorSpace.DisplayP3))
-                {
-                    document.SetColorContext(context);
-                }
-            }
-            else
-            {
-                ImageHandleColorProfileType profileType = primaryImageHandle.ColorProfileType;
-
-                if (profileType == ImageHandleColorProfileType.Icc)
-                {
-                    byte[]? iccProfile = primaryImageHandle.GetIccProfile();
-
-                    if (iccProfile != null)
-                    {
-                        IColorContext? colorContext = ColorContextUtil.TryCreateFromRgbProfile(iccProfile, imagingFactory);
-
-                        if (colorContext != null)
-                        {
-                            try
-                            {
-                                document.SetColorContext(colorContext);
-                            }
-                            finally
-                            {
-                                colorContext.Dispose();
-                            }
-                        }
-                    }
-                }
-                else if (profileType == ImageHandleColorProfileType.Cicp)
-                {
-                    CICPColorData colorData = primaryImageHandle.CICPColorData;
-
-                    IColorContext? colorContext = ColorContextUtil.TryCreateFromCICP(colorData, imagingFactory);
-
-                    if (colorContext != null)
-                    {
-                        try
-                        {
-                            document.SetColorContext(colorContext);
-                        }
-                        finally
-                        {
-                            colorContext.Dispose();
-                        }
-                    }
-                }
-            }
-
-            byte[]? xmpData = primaryImageHandle.GetXmp();
-
-            if (xmpData != null)
-            {
-                XmpPacket? packet = XmpPacket.TryParse(xmpData);
-
-                if (packet != null)
-                {
-                    document.Metadata.SetXmpPacket(packet);
-                }
-            }
+            return document;
         }
 
         private static ExifValueCollection? TryParseExifData(byte[] exifData)

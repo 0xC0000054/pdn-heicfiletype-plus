@@ -18,6 +18,7 @@
 
 using PaintDotNet;
 using PaintDotNet.Imaging;
+using PaintDotNet.Rendering;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -75,9 +76,9 @@ namespace HeicFileTypePlus.Exif
 
         private readonly Dictionary<ExifSection, Dictionary<ushort, ExifValue>> metadata;
 
-        public ExifWriter(Document doc, IDictionary<ExifPropertyPath, ExifValue> entries, ExifColorSpace exifColorSpace)
+        public ExifWriter(SizeInt32 documentSize, IDictionary<ExifPropertyPath, ExifValue> entries, ExifColorSpace exifColorSpace)
         {
-            this.metadata = CreateTagDictionary(doc, entries, exifColorSpace);
+            this.metadata = CreateTagDictionary(documentSize, entries, exifColorSpace);
         }
 
         public byte[] CreateExifBlob()
@@ -342,7 +343,7 @@ namespace HeicFileTypePlus.Exif
         }
 
         private static Dictionary<ExifSection, Dictionary<ushort, ExifValue>> CreateTagDictionary(
-            Document doc,
+            SizeInt32 documentSize,
             IDictionary<ExifPropertyPath, ExifValue> entries,
             ExifColorSpace exifColorSpace)
         {
@@ -380,10 +381,10 @@ namespace HeicFileTypePlus.Exif
                 Dictionary<ushort, ExifValue> imageSection = metadataEntries[ExifSection.Image];
                 imageSection.Add(ExifPropertyKeys.Image.ImageWidth.Path.TagID,
                                 new ExifValue(ExifValueType.Long,
-                                              MetadataHelpers.EncodeLong((uint)doc.Width)));
+                                              MetadataHelpers.EncodeLong((uint)documentSize.Width)));
                 imageSection.Add(ExifPropertyKeys.Image.ImageLength.Path.TagID,
                                 new ExifValue(ExifValueType.Long,
-                                              MetadataHelpers.EncodeLong((uint)doc.Height)));
+                                              MetadataHelpers.EncodeLong((uint)documentSize.Height)));
 
                 // These tags should not be included in uncompressed images.
                 entries.Remove(ExifPropertyKeys.Photo.PixelXDimension.Path);
@@ -394,10 +395,10 @@ namespace HeicFileTypePlus.Exif
                 Dictionary<ushort, ExifValue> exifSection = metadataEntries[ExifSection.Photo];
                 exifSection.Add(ExifPropertyKeys.Photo.PixelXDimension.Path.TagID,
                                 new ExifValue(ExifValueType.Long,
-                                              MetadataHelpers.EncodeLong((uint)doc.Width)));
+                                              MetadataHelpers.EncodeLong((uint)documentSize.Width)));
                 exifSection.Add(ExifPropertyKeys.Photo.PixelYDimension.Path.TagID,
                                 new ExifValue(ExifValueType.Long,
-                                              MetadataHelpers.EncodeLong((uint)doc.Height)));
+                                              MetadataHelpers.EncodeLong((uint)documentSize.Height)));
 
                 // These tags should not be included in compressed images.
                 entries.Remove(ExifPropertyKeys.Image.ImageWidth.Path);

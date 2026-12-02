@@ -17,17 +17,15 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 using HeicFileTypePlus.Interop;
-using PaintDotNet;
 using PaintDotNet.Imaging;
 
 namespace HeicFileTypePlus.Decoding
 {
     internal static class YCbCrImageDecoder
     {
-        public static void SetImageData(
+        public static IBitmap CopyFromHeifImage(
             IImagingFactory factory,
-            HeifImageHandle imageHandle,
-            Surface output)
+            HeifImageHandle imageHandle)
         {
             int bitDepth = imageHandle.BitDepth;
 
@@ -42,10 +40,14 @@ namespace HeicFileTypePlus.Decoding
                 decodeFormat = bitDepth == 8 ? HeifChroma.InterleavedRgb24 : HeifChroma.InterleavedRgb48LE;
             }
 
+            IBitmap bitmap;
+
             using (HeifImage image = imageHandle.Decode(HeifColorSpace.Rgb, decodeFormat))
             {
-                RgbImageDecoder.SetImageData(factory, image, output);
+                bitmap = RgbImageDecoder.CopyFromHeifImage(factory, image);
             }
+
+            return bitmap;
         }
     }
 }

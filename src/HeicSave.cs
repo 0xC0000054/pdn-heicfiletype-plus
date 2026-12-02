@@ -19,11 +19,13 @@
 using HeicFileTypePlus.Exif;
 using HeicFileTypePlus.Interop;
 using PaintDotNet;
+using PaintDotNet.FileTypes;
 using PaintDotNet.Imaging;
 using PaintDotNet.Rendering;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 
 namespace HeicFileTypePlus
 {
@@ -34,9 +36,8 @@ namespace HeicFileTypePlus
         private const int MinimumEncodeSize = 64;
 
         public static void Save(
-            Document input,
+            IReadOnlyFileTypeDocument input,
             Stream output,
-            Surface scratchSurface,
             int quality,
             YUVChromaSubsampling chromaSubsampling,
             EncoderPreset preset,
@@ -44,15 +45,16 @@ namespace HeicFileTypePlus
             int tuIntraDepth,
             ProgressEventHandler progressEventHandler)
         {
-            if (input.Width < MinimumEncodeSize || input.Height < MinimumEncodeSize)
+            if (input.Size.Width < MinimumEncodeSize || input.Size.Height < MinimumEncodeSize)
             {
                 throw new FormatException($"The image must be at least { MinimumEncodeSize }x{ MinimumEncodeSize } pixels.");
             }
 
-            scratchSurface.Clear();
-            input.CreateRenderer().Render(scratchSurface);
+            // TODO: support more pixel formats
+            using IFileTypeCompositeBitmap<ColorBgra32> compositeBitmap = input.GetCompositeBitmap<ColorBgra32>();
+            using IFileTypeBitmapLock<ColorBgra32> compositeLock = compositeBitmap.Lock();
 
-            bool grayscale = IsGrayscaleImage(scratchSurface);
+            bool grayscale = IsGrayscaleImage(compositeLock);
 
             EncoderOptions options = new()
             {
@@ -68,13 +70,10 @@ namespace HeicFileTypePlus
             EncoderMetadata metadata = CreateEncoderMetadata(input);
 
             // Use BT.709 with sRGB transfer characteristics as the default.
-            CICPColorData colorData = new()
-            {
-                colorPrimaries = CICPColorPrimaries.BT709,
-                transferCharacteristics = CICPTransferCharacteristics.Srgb,
-                matrixCoefficients = CICPMatrixCoefficients.BT709,
-                fullRange = true
-            };
+            CicpColorSpace colorData = new(CicpColorPrimaries.Bt709,
+                                           CicpTransferCharacteristics.Srgb,
+                                           CicpMatrixCoefficients.Bt709,
+                                           CicpVideoFullRangeFlag.Full);
 
             if (quality == 100 && !grayscale)
             {
@@ -82,18 +81,15 @@ namespace HeicFileTypePlus
                 // This reduces the compression efficiency, but allows for fully lossless encoding.
 
                 options.yuvFormat = YUVChromaSubsampling.IdentityMatrix;
-                colorData = new CICPColorData
-                {
-                    colorPrimaries = CICPColorPrimaries.BT709,
-                    transferCharacteristics = CICPTransferCharacteristics.Srgb,
-                    matrixCoefficients = CICPMatrixCoefficients.Identity,
-                    fullRange = true
-                };
+                colorData = new(CicpColorPrimaries.Bt709,
+                                CicpTransferCharacteristics.Srgb,
+                                CicpMatrixCoefficients.Identity,
+                                CicpVideoFullRangeFlag.Full);
             }
 
             using (HeifFileIO fileIO = new(output, leaveOpen: true))
             {
-                HeicNative.SaveToFile(scratchSurface, options, metadata, ref colorData, fileIO, ReportProgress);
+                HeicNative.SaveToFile(compositeLock, options, metadata, in colorData, fileIO, ReportProgress);
             }
 
             bool ReportProgress(double progress)
@@ -110,13 +106,14 @@ namespace HeicFileTypePlus
             }
         }
 
-        private static EncoderMetadata CreateEncoderMetadata(Document doc)
+        private static EncoderMetadata CreateEncoderMetadata(IReadOnlyFileTypeDocument doc)
         {
             byte[]? iccProfileBytes = null;
             byte[]? exifBytes = null;
             byte[]? xmpBytes = null;
 
-            Dictionary<ExifPropertyPath, ExifValue>? exifMetadata = GetExifMetadataFromDocument(doc);
+            IReadOnlyFileTypeDocumentMetadata metadata = doc.Metadata; 
+            Dictionary<ExifPropertyPath, ExifValue>? exifMetadata = GetExifMetadataFromDocument(metadata.Exif);
 
             if (exifMetadata != null)
             {
@@ -131,10 +128,10 @@ namespace HeicFileTypePlus
                     exifColorSpace = Exif.ExifColorSpace.Uncalibrated;
                 }
 
-                exifBytes = new ExifWriter(doc, exifMetadata, exifColorSpace).CreateExifBlob();
+                exifBytes = new ExifWriter(doc.Size, exifMetadata, exifColorSpace).CreateExifBlob();
             }
 
-            XmpPacket? xmpPacket = doc.Metadata.TryGetXmpPacket();
+            XmpPacket? xmpPacket = metadata.Xmp.XmpPacket;
             if (xmpPacket != null)
             {
                 string packetAsString = xmpPacket.ToString(XmpPacketWrapperType.ReadOnly);
@@ -145,16 +142,15 @@ namespace HeicFileTypePlus
             return new EncoderMetadata(iccProfileBytes, exifBytes, xmpBytes);
         }
 
-        private static Dictionary<ExifPropertyPath, ExifValue>? GetExifMetadataFromDocument(Document doc)
+        private static Dictionary<ExifPropertyPath, ExifValue>? GetExifMetadataFromDocument(IReadOnlyFileTypeExifMetadata metadata)
         {
             Dictionary<ExifPropertyPath, ExifValue>? items = null;
 
-            Metadata metadata = doc.Metadata;
-            ExifPropertyItem[] exifProperties = metadata.GetExifPropertyItems();
+            IEnumerable<ExifPropertyItem> exifProperties = metadata.Items;
 
-            if (exifProperties.Length > 0)
+            if (exifProperties.Any())
             {
-                items = new Dictionary<ExifPropertyPath, ExifValue>(exifProperties.Length);
+                items = [];
 
                 foreach (ExifPropertyItem property in exifProperties)
                 {
@@ -165,12 +161,15 @@ namespace HeicFileTypePlus
             return items;
         }
 
-        private static unsafe bool IsGrayscaleImage(Surface surface)
+        private static unsafe bool IsGrayscaleImage(IFileTypeBitmapLock<ColorBgra32> bitmapLock)
         {
-            for (int y = 0; y < surface.Height; y++)
+            RegionPtr<ColorBgra32> regionPtr = bitmapLock.AsRegionPtr();
+
+            for (int y = 0; y < regionPtr.Height; y++)
             {
-                ColorBgra* ptr = surface.GetRowPointerUnchecked(y);
-                ColorBgra* ptrEnd = ptr + surface.Width;
+                RegionRowPtr<ColorBgra32> row = regionPtr.Rows[y];
+                ColorBgra32* ptr = row.Ptr;
+                ColorBgra32* ptrEnd = row.EndPtr;
 
                 while (ptr < ptrEnd)
                 {

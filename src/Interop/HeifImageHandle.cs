@@ -17,6 +17,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 using PaintDotNet;
+using PaintDotNet.Imaging;
 using System;
 
 namespace HeicFileTypePlus.Interop
@@ -25,15 +26,13 @@ namespace HeicFileTypePlus.Interop
     {
         private readonly SafeHeifImageHandle safeHeifImageHandle;
         private readonly ImageHandleInfo info;
-        private readonly Lazy<CICPColorData> lazyCICPColorData;
-        private readonly Lazy<HDRFormat> lazyHDRFormat;
+        private readonly Lazy<CicpColorSpace?> lazyCICPColorSpace;
 
         public HeifImageHandle(SafeHeifImageHandle safeHeifImageHandle, ImageHandleInfo info)
         {
             this.safeHeifImageHandle = safeHeifImageHandle ?? throw new ArgumentNullException(nameof(safeHeifImageHandle));
             this.info = info ?? throw new ArgumentNullException(nameof(info));
-            this.lazyCICPColorData = new Lazy<CICPColorData>(CacheCICPColorData);
-            this.lazyHDRFormat = new Lazy<HDRFormat>(CacheHDRFormat);
+            this.lazyCICPColorSpace = new Lazy<CicpColorSpace?>(CacheCicpColorSpace);
         }
 
         public int Width => this.info.width;
@@ -42,11 +41,9 @@ namespace HeicFileTypePlus.Interop
 
         public int BitDepth => this.info.bitDepth;
 
-        public CICPColorData CICPColorData => this.lazyCICPColorData.Value;
+        public CicpColorSpace? CicpColorSpace => this.lazyCICPColorSpace.Value;
 
         public ImageHandleColorProfileType ColorProfileType => this.info.colorProfileType;
-
-        public HDRFormat HDRFormat => this.lazyHDRFormat.Value;
 
         public bool HasAlphaChannel => this.info.hasAlphaChannel;
 
@@ -108,45 +105,18 @@ namespace HeicFileTypePlus.Interop
             base.Dispose(disposing);
         }
 
-        private CICPColorData CacheCICPColorData()
+        private CicpColorSpace? CacheCicpColorSpace()
         {
-            CICPColorData colorData;
+            CicpColorSpace? cicp = null;
 
             if (this.ColorProfileType == ImageHandleColorProfileType.Cicp)
             {
-                HeicNative.GetCICPColorData(this.safeHeifImageHandle, out colorData);
-            }
-            else
-            {
-                // Return a default value if the image does not have CICP color data.
-                colorData = new()
-                {
-                    colorPrimaries = CICPColorPrimaries.Unspecified,
-                    transferCharacteristics = CICPTransferCharacteristics.Unspecified,
-                    matrixCoefficients = CICPMatrixCoefficients.Unspecified,
-                    fullRange = false,
-                };
-            }
+                HeicNative.GetCICPColorData(this.safeHeifImageHandle, out CicpColorSpace nativeCicp);
 
-            return colorData;
-        }
+                cicp = nativeCicp;
+            }            
 
-        private HDRFormat CacheHDRFormat()
-        {
-            HDRFormat hdrFormat = HDRFormat.None;
-
-            if (this.ColorProfileType == ImageHandleColorProfileType.Cicp)
-            {
-                CICPColorData colorData = this.CICPColorData;
-
-                if (colorData.colorPrimaries == CICPColorPrimaries.BT2020
-                    && colorData.transferCharacteristics == CICPTransferCharacteristics.Smpte2084)
-                {
-                    hdrFormat = HDRFormat.PQ;
-                }
-            }
-
-            return hdrFormat;
+            return cicp;
         }
 
         private byte[]? TryGetMetadata(MetadataType metadataType)
