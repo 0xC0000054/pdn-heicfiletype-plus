@@ -78,11 +78,13 @@ enum class YUVChromaSubsampling
 
 struct CICPColorData
 {
-    heif_color_primaries colorPrimaries;
-    heif_transfer_characteristics transferCharacteristics;
-    heif_matrix_coefficients matrixCoefficients;
-    bool fullRange;
+    uint8_t colorPrimaries;
+    uint8_t transferCharacteristics;
+    uint8_t matrixCoefficients;
+    uint8_t fullRange;
 };
+
+static_assert(sizeof(CICPColorData) == 4);
 
 enum class ImageHandleColorProfileType
 {

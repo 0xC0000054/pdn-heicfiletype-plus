@@ -81,9 +81,9 @@ Status AddNclxProfileToImage(heif_image* const image, const CICPColorData& cicp)
 
 
     heif_color_profile_nclx profile = { 1,
-                                        cicp.colorPrimaries,
-                                        cicp.transferCharacteristics,
-                                        cicp.matrixCoefficients,
+                                        static_cast<heif_color_primaries>(cicp.colorPrimaries),
+                                        static_cast<heif_transfer_characteristics>(cicp.transferCharacteristics),
+                                        static_cast<heif_matrix_coefficients>(cicp.matrixCoefficients),
                                         cicp.fullRange };
 
     heif_error error = heif_image_set_nclx_color_profile(image, &profile);
