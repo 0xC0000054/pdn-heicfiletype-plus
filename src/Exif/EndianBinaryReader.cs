@@ -31,7 +31,7 @@ namespace HeicFileTypePlus.Exif
     internal sealed class EndianBinaryReader : Disposable
     {
 #pragma warning disable IDE0032 // Use auto property
-        private Stream stream;
+        private readonly Stream stream;
         private int readOffset;
         private int readLength;
 

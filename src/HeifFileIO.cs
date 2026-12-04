@@ -32,8 +32,8 @@ namespace HeicFileTypePlus
         private const int Success = 0;
         private const int Failure = 1;
 
-        private SafeCoTaskMemHandle ioCallbacksHandle;
-        private Stream stream;
+        private readonly SafeCoTaskMemHandle ioCallbacksHandle;
+        private readonly Stream stream;
         private readonly bool leaveOpen;
         private readonly HeicIOCallbackRead read;
         private readonly HeicIOCallbackWrite write;
