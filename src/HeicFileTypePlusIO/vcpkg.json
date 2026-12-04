@@ -1,0 +1,14 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
+  "dependencies": [
+    {
+      "name": "libheif",
+      "default-features": false,
+      "features": [
+        "libde265",
+        "hevc"
+      ]
+    }
+  ],
+  "builtin-baseline": "d7b4974a4199586fda8201d74f80cacaaa27368d"
+}
