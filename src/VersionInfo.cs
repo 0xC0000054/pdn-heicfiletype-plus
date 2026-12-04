@@ -34,7 +34,7 @@ namespace HeicFileTypePlus
 
         private static unsafe string GetLibHeifVersionString()
         {
-            string data = string.Empty;
+            StringBuilder stringBuilder = new(256);
 
             string libheifVersion = GetVersionData(HeicNative.GetLiHeifVersionString);
             string libde265Version = GetVersionData(HeicNative.GetLibDe265VersionString);
@@ -42,22 +42,20 @@ namespace HeicFileTypePlus
 
             if (!string.IsNullOrEmpty(libheifVersion))
             {
-                data = "libheif v" + libheifVersion;
+                stringBuilder.Append("libheif v").Append(libheifVersion);
 
                 if (!string.IsNullOrEmpty(libde265Version))
                 {
-                    data += "\n";
-                    data += libde265Version;
+                    stringBuilder.Append('\n').Append(libde265Version);
                 }
 
                 if (!string.IsNullOrEmpty(x265Version))
                 {
-                    data += "\n";
-                    data += x265Version;
+                    stringBuilder.Append('\n').Append(x265Version);
                 }
             }
 
-            return data;
+            return stringBuilder.ToString();
         }
 
         private static string GetPluginVersion()
