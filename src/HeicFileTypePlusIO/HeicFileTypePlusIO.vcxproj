@@ -219,6 +219,7 @@
     <ClInclude Include="ProgressSteps.h" />
     <ClInclude Include="resource.h" />
     <ClInclude Include="scoped.h" />
+    <ClInclude Include="VersionStrings.h" />
     <ClInclude Include="YUVConversionHelpers.h" />
   </ItemGroup>
   <ItemGroup>
@@ -228,6 +229,7 @@
     <ClCompile Include="HeicMetadata.cpp" />
     <ClCompile Include="HeicReader.cpp" />
     <ClCompile Include="HeicWriter.cpp" />
+    <ClCompile Include="VersionStrings.cpp" />
     <ClCompile Include="YUVConversionHelpers.cpp" />
   </ItemGroup>
   <ItemGroup>

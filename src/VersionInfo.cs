@@ -40,18 +40,20 @@ namespace HeicFileTypePlus
             string libde265Version = GetVersionData(HeicNative.GetLibDe265VersionString);
             string x265Version = GetVersionData(HeicNative.GetX265VersionString);
 
-            if (!string.IsNullOrEmpty(libheifVersion))
+            if (!string.IsNullOrEmpty(libheifVersion)
+                && !string.IsNullOrEmpty(libde265Version)
+                && !string.IsNullOrEmpty(x265Version))
             {
-                stringBuilder.Append("libheif v").Append(libheifVersion);
+                stringBuilder.AppendFormat("libheif v{0}\n", libheifVersion);
+                stringBuilder.AppendFormat("libde265 v{0}\n", libde265Version);
 
-                if (!string.IsNullOrEmpty(libde265Version))
+                if (x265Version.StartsWith("x265", StringComparison.OrdinalIgnoreCase))
                 {
-                    stringBuilder.Append('\n').Append(libde265Version);
+                    stringBuilder.Append(x265Version);
                 }
-
-                if (!string.IsNullOrEmpty(x265Version))
+                else
                 {
-                    stringBuilder.Append('\n').Append(x265Version);
+                    stringBuilder.AppendFormat("x265 {0}", x265Version);
                 }
             }
 
