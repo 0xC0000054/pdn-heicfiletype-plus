@@ -154,7 +154,7 @@ namespace HeicFileTypePlus
             return imageHandle;
         }
 
-        internal static unsafe HeifImage DecodeImage(IHeifImageHandle imageHandle, HeifColorSpace colorSpace, HeifChroma chroma)
+        internal static HeifImage DecodeImage(HeifImageHandle imageHandle, HeifColorSpace colorSpace, HeifChroma chroma)
         {
             SafeHeifImage? safeHeifImage = null;
             HeifImageInfo info = new();
