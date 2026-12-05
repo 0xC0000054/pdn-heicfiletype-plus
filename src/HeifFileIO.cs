@@ -19,7 +19,6 @@
 using HeicFileTypePlus.Interop;
 using PaintDotNet;
 using System;
-using System.Buffers;
 using System.IO;
 using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
@@ -28,7 +27,6 @@ namespace HeicFileTypePlus
 {
     internal sealed class HeifFileIO : Disposable
     {
-        private const int MinPooledBufferSize = 1024 * 1024; // 1 MB
         private const int Success = 0;
         private const int Failure = 1;
 
@@ -110,7 +108,10 @@ namespace HeicFileTypePlus
                 }
                 else
                 {
-                    ReadFromStreamSlow((byte*)buffer, count);
+                    foreach (Span<byte> span in new SpanChunkEnumerable<byte>((byte*)buffer, count))
+                    {
+                        this.stream.ReadExactly(span);
+                    }
                 }                
 
                 return Success;
@@ -132,7 +133,10 @@ namespace HeicFileTypePlus
                 }
                 else
                 {
-                    WriteToStreamSlow((byte*)buffer, count);
+                    foreach (ReadOnlySpan<byte> span in new ReadOnlySpanChunkEnumerable<byte>((byte*)buffer, count))
+                    {
+                        this.stream.Write(span);
+                    }
                 }
 
                 return Success;
@@ -169,65 +173,6 @@ namespace HeicFileTypePlus
         private long GetSize()
         {
             return this.stream.Length;
-        }
-
-        private unsafe void ReadFromStreamSlow(byte* buffer, nuint count)
-        {
-            byte[] rentedBuffer = ArrayPool<byte>.Shared.Rent(MinPooledBufferSize);
-
-            try
-            {
-                nuint rentedBufferLength = (nuint)rentedBuffer.Length;
-                nuint totalBytesRead = 0;
-
-                while (totalBytesRead < count)
-                {
-                    int streamBytesRead = this.stream.Read(rentedBuffer,
-                                                           0,
-                                                           (int)Math.Min(rentedBufferLength, count - totalBytesRead));
-
-                    if (streamBytesRead == 0)
-                    {
-                        throw new EndOfStreamException();
-                    }
-
-                    ReadOnlySpan<byte> source = new(rentedBuffer, 0, streamBytesRead);
-
-                    source.CopyTo(new Span<byte>(buffer + totalBytesRead, streamBytesRead));
-
-                    totalBytesRead += (nuint)streamBytesRead;
-                }
-            }
-            finally
-            {
-                ArrayPool<byte>.Shared.Return(rentedBuffer);
-            }
-        }
-
-        private unsafe void WriteToStreamSlow(byte* buffer, nuint count)
-        {
-            byte[] rentedBuffer = ArrayPool<byte>.Shared.Rent(MinPooledBufferSize);
-
-            try
-            {
-                nuint rentedBufferLength = (nuint)rentedBuffer.Length;
-                nuint offset = 0;
-
-                while (offset < count)
-                {
-                    int copySize = (int)Math.Min(rentedBufferLength, count - offset);
-
-                    new ReadOnlySpan<byte>(buffer + offset, copySize).CopyTo(rentedBuffer);
-
-                    this.stream.Write(rentedBuffer, 0, copySize);
-
-                    offset += (nuint)copySize;
-                }
-            }
-            finally
-            {
-                ArrayPool<byte>.Shared.Return(rentedBuffer);
-            }
         }
     }
 }
