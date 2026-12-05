@@ -30,6 +30,10 @@ namespace HeicFileTypePlus.Interop
 
         CicpColorSpace? CicpColorSpace { get; }
 
+        ushort? MaxContentLightLevel { get; }
+
+        double? MaxDisplayMasteringLuminance { get; }
+
         bool HasAlphaChannel { get; }
 
         bool IsAlphaChannelPremultiplied { get; }

@@ -27,12 +27,16 @@ namespace HeicFileTypePlus.Interop
         private readonly SafeHeifImageHandle safeHeifImageHandle;
         private readonly ImageHandleInfo info;
         private readonly Lazy<CicpColorSpace?> lazyCICPColorSpace;
+        private readonly Lazy<ushort?> lazyMaxContentLightLevel;
+        private readonly Lazy<double?> lazyMaxDisplayMasteringLuminance;
 
         public HeifImageHandle(SafeHeifImageHandle safeHeifImageHandle, ImageHandleInfo info)
         {
             this.safeHeifImageHandle = safeHeifImageHandle ?? throw new ArgumentNullException(nameof(safeHeifImageHandle));
             this.info = info ?? throw new ArgumentNullException(nameof(info));
             this.lazyCICPColorSpace = new Lazy<CicpColorSpace?>(CacheCicpColorSpace);
+            this.lazyMaxContentLightLevel = new Lazy<ushort?>(CacheMaxContentLightLevel);
+            this.lazyMaxDisplayMasteringLuminance = new Lazy<double?>(CacheMaxDisplayMasteringLuminance);
         }
 
         public int Width => this.info.width;
@@ -42,6 +46,10 @@ namespace HeicFileTypePlus.Interop
         public int BitDepth => this.info.bitDepth;
 
         public CicpColorSpace? CicpColorSpace => this.lazyCICPColorSpace.Value;
+
+        public ushort? MaxContentLightLevel => this.lazyMaxContentLightLevel.Value;
+
+        public double? MaxDisplayMasteringLuminance => this.lazyMaxDisplayMasteringLuminance.Value;
 
         public ImageHandleColorProfileType ColorProfileType => this.info.colorProfileType;
 
@@ -117,6 +125,26 @@ namespace HeicFileTypePlus.Interop
             }            
 
             return cicp;
+        }
+
+        private ushort? CacheMaxContentLightLevel()
+        {
+            if (HeicNative.GetMaxContentLightLevel(this.safeHeifImageHandle, out ushort value))
+            {
+                return value;
+            }
+
+            return null;
+        }
+
+        private double? CacheMaxDisplayMasteringLuminance()
+        {
+            if (HeicNative.GetMaxDisplayMasteringLuminance(this.safeHeifImageHandle, out double value))
+            {
+                return value;
+            }
+
+            return null;
         }
 
         private byte[]? TryGetMetadata(MetadataType metadataType)

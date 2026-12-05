@@ -310,6 +310,66 @@ namespace HeicFileTypePlus
             colorData = nativeCicp.ConvertToManaged();
         }
 
+        internal static bool GetMaxContentLightLevel(SafeHeifImageHandle imageHandle, out ushort maxContentLightLevel)
+        {
+            bool result = false;
+            Status status;
+
+            if (RuntimeInformation.ProcessArchitecture == Architecture.X64)
+            {
+                status = HeicIO_x64.GetMaxContentLightLevel(imageHandle, out maxContentLightLevel);
+            }
+            else if (RuntimeInformation.ProcessArchitecture == Architecture.Arm64)
+            {
+                status = HeicIO_ARM64.GetMaxContentLightLevel(imageHandle, out maxContentLightLevel);
+            }
+            else
+            {
+                throw new PlatformNotSupportedException();
+            }
+
+            if (status == Status.Ok)
+            {
+                result = true;
+            }
+            else if (status != Status.NoMatchingMetadata)
+            {
+                HandleReadError(status);
+            }
+
+            return result;
+        }
+
+        internal static bool GetMaxDisplayMasteringLuminance(SafeHeifImageHandle imageHandle, out double maxDisplayMasteringLuminance)
+        {
+            bool result = false;
+            Status status;
+
+            if (RuntimeInformation.ProcessArchitecture == Architecture.X64)
+            {
+                status = HeicIO_x64.GetMaxDisplayMasteringLuminance(imageHandle, out maxDisplayMasteringLuminance);
+            }
+            else if (RuntimeInformation.ProcessArchitecture == Architecture.Arm64)
+            {
+                status = HeicIO_ARM64.GetMaxDisplayMasteringLuminance(imageHandle, out maxDisplayMasteringLuminance);
+            }
+            else
+            {
+                throw new PlatformNotSupportedException();
+            }
+
+            if (status == Status.Ok)
+            {
+                result = true;
+            }
+            else if (status != Status.NoMatchingMetadata)
+            {
+                HandleReadError(status);
+            }
+
+            return result;
+        }
+
         internal static bool GetMetadataId(SafeHeifImageHandle imageHandle, MetadataType type, out uint id)
         {
             bool result = false;

@@ -73,6 +73,13 @@ namespace HeicFileTypePlus.Interop
                                                        out NativeCicp cicp);
 
         [DllImport(DllName, CallingConvention = CallingConvention.StdCall)]
+        internal static extern Status GetMaxContentLightLevel(SafeHeifImageHandle imageHandle, out ushort maxContentLightLevel);
+
+        [DllImport(DllName, CallingConvention = CallingConvention.StdCall)]
+        internal static extern Status GetMaxDisplayMasteringLuminance(SafeHeifImageHandle imageHandle,
+                                                                      out double maxDisplayMasteringLuminance);
+
+        [DllImport(DllName, CallingConvention = CallingConvention.StdCall)]
         internal static extern Status GetMetadataId(SafeHeifImageHandle imageHandle, MetadataType type, out uint id);
 
         [DllImport(DllName, CallingConvention = CallingConvention.StdCall)]

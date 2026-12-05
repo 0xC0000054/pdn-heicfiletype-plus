@@ -208,6 +208,10 @@ HEICFILETYPEPLUSIO_API Status __stdcall GetICCProfile(heif_image_handle* imageHa
 
 HEICFILETYPEPLUSIO_API Status __stdcall GetCICPColorData(heif_image_handle* imageHandle, CICPColorData* data);
 
+HEICFILETYPEPLUSIO_API Status __stdcall GetMaxContentLightLevel(heif_image_handle* imageHandle, uint16_t* maxContentLightLevel);
+
+HEICFILETYPEPLUSIO_API Status __stdcall GetMaxDisplayMasteringLuminance(heif_image_handle* imageHandle, double* maxDisplayMasteringLuminance);
+
 HEICFILETYPEPLUSIO_API Status __stdcall GetMetadataId(heif_image_handle* imageHandle, MetadataType type, heif_item_id* id);
 
 HEICFILETYPEPLUSIO_API Status __stdcall GetMetadataSize(heif_image_handle* imageHandle, heif_item_id id, size_t* size);

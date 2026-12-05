@@ -252,6 +252,51 @@ Status __stdcall GetCICPColorData(heif_image_handle* imageHandle, CICPColorData*
     return Status::Ok;
 }
 
+Status __stdcall GetMaxContentLightLevel(heif_image_handle* imageHandle, uint16_t* maxContentLightLevel)
+{
+    if (!imageHandle || !maxContentLightLevel)
+    {
+        return Status::NullParameter;
+    }
+
+    heif_content_light_level contentLightLevel{};
+
+    if (!heif_image_handle_get_content_light_level(imageHandle, &contentLightLevel))
+    {
+        return Status::NoMatchingMetadata;
+    }
+
+    *maxContentLightLevel = contentLightLevel.max_content_light_level;
+    return Status::Ok;
+}
+
+Status __stdcall GetMaxDisplayMasteringLuminance(heif_image_handle* imageHandle, double* maxMasteringDisplayColorVolume)
+{
+    if (!imageHandle || !maxMasteringDisplayColorVolume)
+    {
+        return Status::NullParameter;
+    }
+
+    heif_mastering_display_colour_volume masteringDisplayColorVolume{};
+
+    if (!heif_image_handle_get_mastering_display_colour_volume(imageHandle, &masteringDisplayColorVolume))
+    {
+        return Status::NoMatchingMetadata;
+    }
+
+    heif_decoded_mastering_display_colour_volume decodedMDCV{};
+
+    const heif_error error = heif_mastering_display_colour_volume_decode(&masteringDisplayColorVolume, &decodedMDCV);
+
+    if (error.code != heif_error_Ok) 
+    {
+        return Status::NoMatchingMetadata;
+    }
+
+    *maxMasteringDisplayColorVolume = decodedMDCV.max_display_mastering_luminance;
+    return Status::Ok;
+}
+
 Status __stdcall GetMetadataId(heif_image_handle* imageHandle, MetadataType type, heif_item_id* id)
 {
     if (!imageHandle || !id)

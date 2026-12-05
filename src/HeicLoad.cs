@@ -68,6 +68,7 @@ namespace HeicFileTypePlus
                     }
 
                     bool isHdrDocument = false;
+                    float? contentMaxLuminanceNits = null;
 
                     CicpColorSpace? cicpColorSpace = primaryImageHandle.CicpColorSpace;
 
@@ -92,6 +93,30 @@ namespace HeicFileTypePlus
 
                         bitmapLayerSource = decoderLayerBitmap.CreateColorTransformer<ColorRgba128Float>(cicp, documentColorContext);
                         isHdrDocument = true;
+
+                        float? maxCLL = primaryImageHandle.MaxContentLightLevel;
+
+                        if (maxCLL.HasValue)
+                        {
+                            contentMaxLuminanceNits = maxCLL.Value;
+                        }
+                        else
+                        {
+                            double? masteringMaxNits = primaryImageHandle.MaxDisplayMasteringLuminance;
+
+                            if (masteringMaxNits.HasValue)
+                            {
+                                contentMaxLuminanceNits = (float)masteringMaxNits.Value;
+                            }
+                            else
+                            {
+                                if (cicp.TransferCharacteristics == CicpTransferCharacteristics.AribStdB67Hlg)
+                                {
+                                    // HLG should always use 1000 instead of allowing PDN to auto-measure.
+                                    contentMaxLuminanceNits = 1000;
+                                }
+                            }
+                        }
                     }
                     else if (cicpColorSpace.HasValue
                         && cicpColorSpace.Value.CanCreateColorContext
@@ -183,6 +208,7 @@ namespace HeicFileTypePlus
                         using (var hdrTx = document.Metadata.Hdr.CreateTransaction())
                         {
                             hdrTx.IsHdrDocument = true;
+                            hdrTx.ContentMaxLuminanceNits = contentMaxLuminanceNits;
                         }
                     }
 
