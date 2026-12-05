@@ -76,7 +76,8 @@ namespace HeicFileTypePlus
                         && cicpColorSpace.HasValue
                         && cicpColorSpace.Value.TransferCharacteristics
                         is CicpTransferCharacteristics.SmpteSt2084PQ
-                        or CicpTransferCharacteristics.AribStdB67Hlg;
+                        or CicpTransferCharacteristics.AribStdB67Hlg
+                        && cicpColorSpace.Value.CanColorTransformFrom;
 
                     if (isHdrTransfer)
                     {
