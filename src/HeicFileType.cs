@@ -21,7 +21,6 @@ using PaintDotNet.FileTypes;
 using PaintDotNet.IndirectUI;
 using PaintDotNet.PropertySystem;
 using System;
-using System.IO;
 
 namespace HeicFileTypePlus
 {

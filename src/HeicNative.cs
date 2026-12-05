@@ -17,7 +17,6 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 using HeicFileTypePlus.Interop;
-using PaintDotNet;
 using PaintDotNet.FileTypes;
 using PaintDotNet.Imaging;
 using System;

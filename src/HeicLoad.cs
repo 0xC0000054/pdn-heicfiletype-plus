@@ -19,17 +19,13 @@
 using HeicFileTypePlus.Decoding;
 using HeicFileTypePlus.Exif;
 using HeicFileTypePlus.Interop;
-using PaintDotNet;
 using PaintDotNet.Direct2D1;
 using PaintDotNet.FileTypes;
 using PaintDotNet.Imaging;
 using System;
 using System.Buffers.Binary;
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Reflection.Metadata;
-using System.Xml.Linq;
 
 namespace HeicFileTypePlus
 {
