@@ -152,6 +152,8 @@ namespace HeicFileTypePlus
                             }
                         }
 
+                        // Fall back to SRGB if we don't have a supported ICC profile.
+                        documentColorContext ??= imagingFactory.CreateColorContext(KnownColorSpace.Srgb);
                         bitmapLayerSource = decoderLayerBitmap.CreateRef();
                     }
                     else
@@ -167,6 +169,7 @@ namespace HeicFileTypePlus
                     }
 
                     document = factory.CreateDocument(bitmapLayerSource.Size, bitmapLayerSource.PixelFormat);
+                    document.SetColorContext(documentColorContext);
 
                     byte[]? exifData = primaryImageHandle.GetExif();
 
