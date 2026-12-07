@@ -26,14 +26,48 @@
 #include "HeicWriter.h"
 #include "VersionStrings.h"
 
+namespace
+{
+    struct ScopedHeifContext
+    {
+        ScopedHeifContext()
+        {
+            context = CreateContext();
+        }
+
+        ~ScopedHeifContext()
+        {
+            DeleteContext(context);
+        }
+
+        heif_context* get()
+        {
+            return context;
+        }
+
+    private:
+        heif_context* context;
+    };
+}
+
 heif_context* __stdcall CreateContext()
 {
+    bool libheifInitialized = false;
+
     try
     {
+        heif_init(nullptr);
+        libheifInitialized = true;
+
         return heif_context_alloc();
     }
     catch (...)
     {
+        if (libheifInitialized)
+        {
+            heif_deinit();
+        }
+
         return nullptr;
     }
 }
@@ -41,6 +75,7 @@ heif_context* __stdcall CreateContext()
 bool __stdcall DeleteContext(heif_context* context)
 {
     heif_context_free(context);
+    heif_deinit();
 
     return true;
 }
@@ -376,7 +411,7 @@ Status __stdcall SaveToFile(
 
     try
     {
-        ScopedHeifContext context(heif_context_alloc());
+        ScopedHeifContext context;
 
         Status status = HeicEncoder::Encode(context.get(), input, options, metadata, *colorData, progress);
 
@@ -411,5 +446,3 @@ size_t __stdcall GetX265VersionString(char* buffer, size_t length)
 {
     return VersionStrings::GetX265VersionString(buffer, length);
 }
-
-

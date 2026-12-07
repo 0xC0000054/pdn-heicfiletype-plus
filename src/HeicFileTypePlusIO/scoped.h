@@ -51,16 +51,6 @@ struct heif_decoding_options_deleter
 
 using ScopedHeifDecodingOptions = std::unique_ptr<heif_decoding_options, heif_decoding_options_deleter>;
 
-struct heif_context_deleter
-{
-    void operator()(heif_context* p) noexcept
-    {
-        heif_context_free(p);
-    }
-};
-
-using ScopedHeifContext = std::unique_ptr<heif_context, heif_context_deleter>;
-
 struct heif_encoder_deleter
 {
     void operator()(heif_encoder* p) noexcept
