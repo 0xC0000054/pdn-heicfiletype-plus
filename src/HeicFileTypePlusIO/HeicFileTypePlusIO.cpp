@@ -183,6 +183,8 @@ Status __stdcall DecodeImage(
         return Status::OutOfMemory;
     }
 
+    options->output_image_nclx_profile_passthrough = true;
+
     heif_error error = heif_decode_image(imageHandle, outputImage, colorSpace, chroma, options.get());
 
     if (error.code != heif_error_Ok)
