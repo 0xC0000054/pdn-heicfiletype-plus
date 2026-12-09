@@ -16,7 +16,6 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-
 namespace HeicFileTypePlus.Interop
 {
     // These values must match the heif_colorspace enumeration in heif.h.
@@ -26,6 +25,8 @@ namespace HeicFileTypePlus.Interop
         Undefined = 99,
         YCbCr = 0,
         Rgb = 1,
-        Monochrome = 2
+        Monochrome = 2,
+        Custom = 3,
+        FilterArray = 4,
     }
 }

@@ -29,6 +29,10 @@ namespace HeicFileTypePlus.Interop
         G = 4,
         B = 5,
         Alpha = 6,
-        Interleaved = 10
+        Interleaved = 10,
+        FilterArray = 11,
+        Depth = 12,
+        Disparity = 13,
+        Unknown = 65535
     }
 }

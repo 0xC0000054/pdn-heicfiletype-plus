@@ -16,7 +16,6 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-
 namespace HeicFileTypePlus.Interop
 {
     // These values must match the heif_chroma enumeration in heif.h.
@@ -24,7 +23,7 @@ namespace HeicFileTypePlus.Interop
     public enum HeifChroma
     {
         Undefined = 99,
-        Monochrome = 0,
+        Planar = 0,
         Yuv420 = 1,
         Yuv422 = 2,
         Yuv444 = 3,
