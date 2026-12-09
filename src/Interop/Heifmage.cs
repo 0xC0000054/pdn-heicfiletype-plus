@@ -17,7 +17,6 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 using PaintDotNet;
-using PaintDotNet.Imaging;
 using System;
 
 namespace HeicFileTypePlus.Interop
@@ -38,8 +37,6 @@ namespace HeicFileTypePlus.Interop
         public HeifColorSpace ColorSpace => this.info.colorSpace;
 
         public HeifChroma Chroma => this.info.chroma;
-
-        public CicpColorSpace? CicpColorSpace => this.imageHandle.CicpColorSpace;
 
         public int Width => this.imageHandle.Width;
 
