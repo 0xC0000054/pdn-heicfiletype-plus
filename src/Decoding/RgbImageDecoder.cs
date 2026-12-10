@@ -129,32 +129,24 @@ namespace HeicFileTypePlus.Decoding
             return bitmap;
         }
 
-        private static unsafe IBitmap<TPixel> CopyInterleaved<TPixel>
+        private static IBitmap<TPixel> CopyInterleaved<TPixel>
             (IImagingFactory imagingFactory, HeifImage image)
             where TPixel : unmanaged, INaturalPixelInfo
         {
             HeifImageChannel interleavedChannel = image.GetChannel(HeifChannel.Interleaved);
 
-            int width = image.Width;
-            int height = image.Height;
-
-            RegionPtr<TPixel> srcRegion = new((TPixel*)interleavedChannel.scan0,
-                                                   width,
-                                                   height,
-                                                   interleavedChannel.stride);
-
             IBitmap<TPixel> bitmap = imagingFactory.CreateBitmap<TPixel>(image.Width, image.Height);
 
             using IBitmapLock<TPixel> bitmapLock = bitmap.Lock(BitmapLockOptions.ReadWrite);
             {
-                srcRegion.CopyTo(bitmapLock.AsRegionPtr());
+                interleavedChannel.AsRegionPtr<TPixel>().CopyTo(bitmapLock.AsRegionPtr());
             }
 
             return bitmap;
         }
 
 
-        private static unsafe IBitmap<TPixelRgb> CopyPlanarRgb<TPixelPlane, TPixelRgb>
+        private static IBitmap<TPixelRgb> CopyPlanarRgb<TPixelPlane, TPixelRgb>
             (IImagingFactory imagingFactory, HeifImage image)
             where TPixelPlane : unmanaged, INaturalPixelInfo
             where TPixelRgb : unmanaged, INaturalPixelInfo
@@ -163,27 +155,14 @@ namespace HeicFileTypePlus.Decoding
             HeifImageChannel greenChannel = image.GetChannel(HeifChannel.G);
             HeifImageChannel blueChannel = image.GetChannel(HeifChannel.B);
 
-            RegionPtr<TPixelPlane> redPlane = new((TPixelPlane*)redChannel.scan0,
-                                                  image.Width,
-                                                  image.Height,
-                                                  redChannel.stride);
-            RegionPtr<TPixelPlane> greenPlane = new((TPixelPlane*)greenChannel.scan0,
-                                                    image.Width,
-                                                    image.Height,
-                                                    greenChannel.stride);
-            RegionPtr<TPixelPlane> bluePlane = new((TPixelPlane*)blueChannel.scan0,
-                                                   image.Width,
-                                                   image.Height,
-                                                   blueChannel.stride);
-
-            using IBitmapSource<TPixelPlane> redBitmap = new RegionPtrBitmapSource<TPixelPlane>(redPlane);
-            using IBitmapSource<TPixelPlane> greenBitmap = new RegionPtrBitmapSource<TPixelPlane>(greenPlane);
-            using IBitmapSource<TPixelPlane> blueBitmap = new RegionPtrBitmapSource<TPixelPlane>(bluePlane);
+            using IBitmapSource<TPixelPlane> redBitmap = new RegionPtrBitmapSource<TPixelPlane>(redChannel.AsRegionPtr<TPixelPlane>());
+            using IBitmapSource<TPixelPlane> greenBitmap = new RegionPtrBitmapSource<TPixelPlane>(greenChannel.AsRegionPtr<TPixelPlane>());
+            using IBitmapSource<TPixelPlane> blueBitmap = new RegionPtrBitmapSource<TPixelPlane>(blueChannel.AsRegionPtr<TPixelPlane>());
             using IBitmapSource<TPixelRgb> rgbBitmap = imagingFactory.CreateBitmapFromChannels<TPixelRgb>(redBitmap, greenBitmap, blueBitmap);
             return rgbBitmap.ToBitmap();
         }
 
-        private static unsafe IBitmap<TPixelRgba> CopyPlanarRgba<TPixelPlane, TPixelRgba>
+        private static IBitmap<TPixelRgba> CopyPlanarRgba<TPixelPlane, TPixelRgba>
             (IImagingFactory imagingFactory, HeifImage image)
             where TPixelPlane : unmanaged, INaturalPixelInfo
             where TPixelRgba : unmanaged, INaturalPixelInfo
@@ -193,27 +172,10 @@ namespace HeicFileTypePlus.Decoding
             HeifImageChannel blueChannel = image.GetChannel(HeifChannel.B);
             HeifImageChannel alphaChannel = image.GetChannel(HeifChannel.Alpha);
 
-            RegionPtr<TPixelPlane> redPlane = new((TPixelPlane*)redChannel.scan0,
-                                                  image.Width,
-                                                  image.Height,
-                                                  redChannel.stride);
-            RegionPtr<TPixelPlane> greenPlane = new((TPixelPlane*)greenChannel.scan0,
-                                                    image.Width,
-                                                    image.Height,
-                                                    greenChannel.stride);
-            RegionPtr<TPixelPlane> bluePlane = new((TPixelPlane*)blueChannel.scan0,
-                                                   image.Width,
-                                                   image.Height,
-                                                   blueChannel.stride);
-            RegionPtr<TPixelPlane> alphaPlane = new((TPixelPlane*)alphaChannel.scan0,
-                                                    image.Width,
-                                                    image.Height,
-                                                    alphaChannel.stride);
-
-            using IBitmapSource<TPixelPlane> redBitmap = new RegionPtrBitmapSource<TPixelPlane>(redPlane);
-            using IBitmapSource<TPixelPlane> greenBitmap = new RegionPtrBitmapSource<TPixelPlane>(greenPlane);
-            using IBitmapSource<TPixelPlane> blueBitmap = new RegionPtrBitmapSource<TPixelPlane>(bluePlane);
-            using IBitmapSource<TPixelPlane> alphaBitmap = new RegionPtrBitmapSource<TPixelPlane>(alphaPlane);
+            using IBitmapSource<TPixelPlane> redBitmap = new RegionPtrBitmapSource<TPixelPlane>(redChannel.AsRegionPtr<TPixelPlane>());
+            using IBitmapSource<TPixelPlane> greenBitmap = new RegionPtrBitmapSource<TPixelPlane>(greenChannel.AsRegionPtr<TPixelPlane>());
+            using IBitmapSource<TPixelPlane> blueBitmap = new RegionPtrBitmapSource<TPixelPlane>(blueChannel.AsRegionPtr<TPixelPlane>());
+            using IBitmapSource<TPixelPlane> alphaBitmap = new RegionPtrBitmapSource<TPixelPlane>(alphaChannel.AsRegionPtr<TPixelPlane>());
             using IBitmapSource<TPixelRgba> rgbaBitmap = imagingFactory.CreateBitmapFromChannels<TPixelRgba>(redBitmap, greenBitmap, blueBitmap, alphaBitmap);
             return rgbaBitmap.ToBitmap();
         }

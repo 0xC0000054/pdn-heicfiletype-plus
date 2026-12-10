@@ -84,7 +84,7 @@ namespace HeicFileTypePlus.Decoding
             return bitmap;
         }
 
-        private static unsafe IBitmap<TPixelRgb> CopyGrayToRgbBitmap<TPixelGray, TPixelRgb>
+        private static IBitmap<TPixelRgb> CopyGrayToRgbBitmap<TPixelGray, TPixelRgb>
             (HeifImage heifImage)
             where TPixelGray : unmanaged, INaturalPixelInfo
             where TPixelRgb : unmanaged, INaturalPixelInfo
@@ -92,19 +92,14 @@ namespace HeicFileTypePlus.Decoding
             HeifImageChannel grayChannel = heifImage.GetChannel(HeifChannel.Y);
 
             // PDN doesn't support Gray8 formats yet, so we convert to RGB ourselves
-            RegionPtr<TPixelGray> grayRegionPtr = new(
-                (TPixelGray*)grayChannel.scan0,
-                heifImage.Width,
-                heifImage.Height,
-                grayChannel.stride);
 
-            using IBitmapSource<TPixelGray> grayBitmap = new RegionPtrBitmapSource<TPixelGray>(grayRegionPtr);
+            using IBitmapSource<TPixelGray> grayBitmap = new RegionPtrBitmapSource<TPixelGray>(grayChannel.AsRegionPtr<TPixelGray>());
             using IBitmapSource<TPixelRgb> rgbBitmap = grayBitmap.CreateFormatConverter<TPixelRgb>();
             return rgbBitmap.ToBitmap();
         }
 
 
-        private static unsafe IBitmap<TPixelRgba> CopyGrayAlphaToRgbaBitmap<TPixelGray, TPixelAlpha, TPixelRgba>
+        private static IBitmap<TPixelRgba> CopyGrayAlphaToRgbaBitmap<TPixelGray, TPixelAlpha, TPixelRgba>
             (IImagingFactory imagingFactory, HeifImage heifImage)
             where TPixelGray : unmanaged, INaturalPixelInfo
             where TPixelAlpha : unmanaged, INaturalPixelInfo
@@ -113,20 +108,8 @@ namespace HeicFileTypePlus.Decoding
             HeifImageChannel grayChannel = heifImage.GetChannel(HeifChannel.Y);
             HeifImageChannel alphaChannel = heifImage.GetChannel(HeifChannel.Alpha);
 
-            RegionPtr<TPixelGray> grayRegionPtr = new(
-                (TPixelGray*)grayChannel.scan0,
-                heifImage.Width,
-                heifImage.Height,
-                grayChannel.stride);
-
-            RegionPtr<TPixelAlpha> alphaRegionPtr = new(
-                (TPixelAlpha*)alphaChannel.scan0,
-                heifImage.Width,
-                heifImage.Height,
-                alphaChannel.stride);
-
-            using IBitmapSource<TPixelGray> grayBitmap = new RegionPtrBitmapSource<TPixelGray>(grayRegionPtr);
-            using IBitmapSource<TPixelAlpha> alphaBitmap = new RegionPtrBitmapSource<TPixelAlpha>(alphaRegionPtr);
+            using IBitmapSource<TPixelGray> grayBitmap = new RegionPtrBitmapSource<TPixelGray>(grayChannel.AsRegionPtr<TPixelGray>());
+            using IBitmapSource<TPixelAlpha> alphaBitmap = new RegionPtrBitmapSource<TPixelAlpha>(alphaChannel.AsRegionPtr<TPixelAlpha>());
             using IBitmapSource<TPixelRgba> rgbaBitmap = imagingFactory.CreateBitmapFromChannels<TPixelRgba>(grayBitmap, grayBitmap, grayBitmap, alphaBitmap);
             return rgbaBitmap.ToBitmap();
         }        
