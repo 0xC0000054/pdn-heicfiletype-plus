@@ -37,6 +37,30 @@ namespace HeicFileTypePlus.Interop
             this.IsAlphaChannelPremultiplied = imageHandle.IsAlphaChannelPremultiplied;
         }
 
+        public HeifImage(HeifColorSpace colorSpace,
+                         HeifChroma chroma,
+                         int width,
+                         int height,
+                         int bitDepth,
+                         bool hasAlphaChannel,
+                         bool isAlphaChannelPremultiplied)
+        {
+            this.ColorSpace = colorSpace;
+            this.Chroma = chroma;
+            this.Width = width;
+            this.Height = height;
+            this.BitDepth = bitDepth;
+            this.HasAlphaChannel = hasAlphaChannel;
+            this.IsAlphaChannelPremultiplied = isAlphaChannelPremultiplied;
+            this.image = HeicNative.CreateImage(colorSpace,
+                                                chroma,
+                                                width,
+                                                height,
+                                                bitDepth,
+                                                hasAlphaChannel,
+                                                isAlphaChannelPremultiplied);
+        }
+
         public HeifColorSpace ColorSpace { get; }
 
         public HeifChroma Chroma { get; }
@@ -51,6 +75,16 @@ namespace HeicFileTypePlus.Interop
 
         public bool IsAlphaChannelPremultiplied { get; }
 
+        public SafeHeifImage SafeHeifImage
+        {
+            get
+            {
+                ObjectDisposedException.ThrowIf(this.IsDisposed, this);
+
+                return this.image;
+            }
+        }
+
         public unsafe HeifImageChannel GetChannel(HeifChannel channel)
         {
             byte* scan0 = HeicNative.GetHeifImageChannel(this.image, channel, out int stride);
@@ -60,7 +94,7 @@ namespace HeicFileTypePlus.Interop
                 throw new FormatException($"The {channel} channel does not exist in the image.");
             }
 
-            return new(scan0, stride);
+            return new(scan0, stride, this.Width, this.Height);
         }
 
         protected override void Dispose(bool disposing)

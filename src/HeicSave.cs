@@ -87,22 +87,52 @@ namespace HeicFileTypePlus
                                 CicpVideoFullRangeFlag.Full);
             }
 
-            using (HeifFileIO fileIO = new(output, leaveOpen: true))
+            HeifColorSpace colorSpace = HeifColorSpace.Rgb;
+            HeifChroma chroma = HeifChroma.Yuv444;
+
+            if (grayscale)
             {
-                HeicNative.SaveToFile(compositeLock, options, metadata, in colorData, fileIO, ReportProgress);
+                colorSpace = HeifColorSpace.Monochrome;
+                chroma = HeifChroma.Planar;
             }
 
-            bool ReportProgress(double progress)
+            bool hasAlphaChannel = HasTransparency(compositeLock);
+
+            progressEventHandler?.Invoke(null, new ProgressEventArgs(ProgressStep.BeforeImageConversion));
+
+            using (SafeHeifContext context = HeicNative.CreateContext())
+            using (HeifFileIO fileIO = new(output, leaveOpen: true))
+            using (HeifImage image = new(colorSpace,
+                                         chroma,
+                                         compositeBitmap.Size.Width,
+                                         compositeBitmap.Size.Height,
+                                         bitDepth: 8,
+                                         hasAlphaChannel,
+                                         isAlphaChannelPremultiplied: false))
             {
-                try
+                if (grayscale)
                 {
-                    progressEventHandler?.Invoke(null, new ProgressEventArgs(progress, true));
-                    return true;
+                    WriteGrayscaleToHeifImage(compositeLock, image);
                 }
-                catch (OperationCanceledException)
+                else
                 {
-                    return false;
+                    WriteRgbToHeifImage(compositeLock, image);
                 }
+
+                HeicNative.SetHeifImageColorInfo(image, metadata.iccProfile, colorData);
+
+                progressEventHandler?.Invoke(null, new ProgressEventArgs(ProgressStep.BeforeCompression));
+
+                using (SafeHeifImageHandle encodedImageHandle = HeicNative.EncodeHeifImage(context, image, options))
+                {
+                    progressEventHandler?.Invoke(null, new ProgressEventArgs(ProgressStep.AfterCompression));
+
+                    HeicNative.SetEncodedImageMetadata(context, encodedImageHandle, MetadataType.Exif, metadata.exif);
+                    HeicNative.SetEncodedImageMetadata(context, encodedImageHandle, MetadataType.Xmp, metadata.xmp);
+                    HeicNative.WriteEncodedImage(context, fileIO);
+
+                    progressEventHandler?.Invoke(null, new ProgressEventArgs(ProgressStep.AfterFileWrite));
+                }                
             }
         }
 
@@ -161,6 +191,30 @@ namespace HeicFileTypePlus
             return items;
         }
 
+        private static unsafe bool HasTransparency(IFileTypeBitmapLock<ColorBgra32> bitmapLock)
+        {
+            RegionPtr<ColorBgra32> regionPtr = bitmapLock.AsRegionPtr();
+
+            for (int y = 0; y < regionPtr.Height; y++)
+            {
+                RegionRowPtr<ColorBgra32> row = regionPtr.Rows[y];
+                ColorBgra32* ptr = row.Ptr;
+                ColorBgra32* ptrEnd = row.EndPtr;
+
+                while (ptr < ptrEnd)
+                {
+                    if (ptr->A < 255)
+                    {
+                        return true;
+                    }
+
+                    ptr++;
+                }
+            }
+
+            return false;
+        }
+
         private static unsafe bool IsGrayscaleImage(IFileTypeBitmapLock<ColorBgra32> bitmapLock)
         {
             RegionPtr<ColorBgra32> regionPtr = bitmapLock.AsRegionPtr();
@@ -183,6 +237,50 @@ namespace HeicFileTypePlus
             }
 
             return true;
+        }
+
+        private static void WriteGrayscaleToHeifImage(IFileTypeBitmapLock<ColorBgra32> bitmapLock, HeifImage heifImage)
+        {
+            HeifImageChannel grayChannel = heifImage.GetChannel(HeifChannel.Y);
+
+            PixelKernels.ExtractChannel(grayChannel.AsRegionPtr<byte>(), bitmapLock.AsRegionPtr(), 0);
+
+            if (heifImage.HasAlphaChannel)
+            {
+                HeifImageChannel alphaChannel = heifImage.GetChannel(HeifChannel.Alpha);
+
+                PixelKernels.ExtractChannel(alphaChannel.AsRegionPtr<byte>(), bitmapLock.AsRegionPtr(), 3);
+            }
+        }
+
+        private static void WriteRgbToHeifImage(IFileTypeBitmapLock<ColorBgra32> bitmapLock, HeifImage heifImage)
+        {
+            HeifImageChannel redChannel = heifImage.GetChannel(HeifChannel.R);
+
+            PixelKernels.ExtractChannel(redChannel.AsRegionPtr<byte>(), bitmapLock.AsRegionPtr(), 2);
+
+            HeifImageChannel greenChannel = heifImage.GetChannel(HeifChannel.G);
+
+            PixelKernels.ExtractChannel(greenChannel.AsRegionPtr<byte>(), bitmapLock.AsRegionPtr(), 1);
+
+            HeifImageChannel blueChannel = heifImage.GetChannel(HeifChannel.B);
+
+            PixelKernels.ExtractChannel(blueChannel.AsRegionPtr<byte>(), bitmapLock.AsRegionPtr(), 0);
+
+            if (heifImage.HasAlphaChannel)
+            {
+                HeifImageChannel alphaChannel = heifImage.GetChannel(HeifChannel.Alpha);
+
+                PixelKernels.ExtractChannel(alphaChannel.AsRegionPtr<byte>(), bitmapLock.AsRegionPtr(), 3);
+            }
+        }
+
+        private static class ProgressStep
+        {
+            public const double BeforeImageConversion = 25.0;
+            public const double BeforeCompression = 50.0;
+            public const double AfterCompression = 75.0;
+            public const double AfterFileWrite = 100.0;
         }
     }
 }

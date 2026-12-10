@@ -26,7 +26,7 @@ Status AddExifToImage(
     const uint8_t* exif,
     int exifSize);
 
-Status AddICCProfileToImage(heif_image* const image, const uint8_t* profile, int profileSize);
+Status AddICCProfileToImage(heif_image* const image, const uint8_t* profile, size_t profileSize);
 
 Status AddNclxProfileToImage(heif_image* const image, const CICPColorData& cicp);
 

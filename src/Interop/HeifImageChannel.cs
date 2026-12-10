@@ -16,17 +16,28 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
+using PaintDotNet;
+
 namespace HeicFileTypePlus.Interop
 {
     internal unsafe readonly struct HeifImageChannel
     {
         public readonly byte* scan0;
         public readonly int stride;
+        public readonly int width;
+        public readonly int height;
 
-        public HeifImageChannel(byte* scan0, int stride)
+        public HeifImageChannel(byte* scan0, int stride, int width, int height)
         {
             this.scan0 = scan0;
             this.stride = stride;
+            this.width = width;
+            this.height = height;
+        }
+
+        public RegionPtr<T> AsRegionPtr<T>() where T : unmanaged
+        {
+            return new RegionPtr<T>((T*)this.scan0, this.width, this.height, this.stride);
         }
     }
 }

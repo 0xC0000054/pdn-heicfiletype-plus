@@ -33,8 +33,6 @@ extern "C" {
 
 typedef void(__stdcall* CopyErrorDetails)(const char* message);
 
-typedef bool(__stdcall* ProgressProc)(double progress);
-
 enum class Status
 {
     Ok,
@@ -111,22 +109,6 @@ struct DecodedImageInfo
     int height;
 };
 
-struct BitmapData
-{
-    uint8_t* scan0;
-    int32_t width;
-    int32_t height;
-    int32_t stride;
-};
-
-struct ColorBgra
-{
-    uint8_t b;
-    uint8_t g;
-    uint8_t r;
-    uint8_t a;
-};
-
 enum class MetadataType
 {
     Exif,
@@ -163,17 +145,6 @@ struct EncoderOptions
     EncoderPreset preset;
     EncoderTuning tuning;
     int tuIntraDepth;
-};
-
-// This must be kept in sync with the NativeEncoderMetadata structure in EncoderMetadataCustomMarshaler.cs.
-struct EncoderMetadata
-{
-    uint8_t* iccProfile;
-    uint8_t* exif;
-    uint8_t* xmp;
-    int32_t iccProfileSize;
-    int32_t exifSize;
-    int32_t xmpSize;
 };
 
 HEICFILETYPEPLUSIO_API heif_context* __stdcall CreateContext();
@@ -220,13 +191,38 @@ HEICFILETYPEPLUSIO_API Status __stdcall GetMetadataSize(heif_image_handle* image
 
 HEICFILETYPEPLUSIO_API Status __stdcall GetMetadata(heif_image_handle* imageHandle, heif_item_id id, uint8_t* buffer, size_t bufferSize);
 
-HEICFILETYPEPLUSIO_API Status __stdcall SaveToFile(
-    const BitmapData* input,
+HEICFILETYPEPLUSIO_API Status __stdcall CreateHeifImage(
+    heif_colorspace colorSpace,
+    heif_chroma chroma,
+    int width,
+    int height,
+    int bitDepth,
+    bool hasAlphaChannel,
+    bool isAlphaChannelPremultiplied,
+    heif_image** image);
+
+HEICFILETYPEPLUSIO_API Status __stdcall SetHeifImageColorInfo(
+    heif_image* image,
+    const uint8_t* iccProfile,
+    size_t iccProfileSize,
+    const CICPColorData& cicp);
+
+HEICFILETYPEPLUSIO_API Status __stdcall EncodeHeifImage(
+    heif_context* context,
+    heif_image* image,
     const EncoderOptions* options,
-    const EncoderMetadata* metadata,
-    const CICPColorData* cicp,
-    IOCallbacks* callbacks,
-    const ProgressProc progress);
+    heif_image_handle** encodedImage);
+
+HEICFILETYPEPLUSIO_API Status __stdcall SetEncodedImageMetadata(
+    heif_context* const context,
+    heif_image_handle* const image,
+    MetadataType type,
+    const uint8_t* buffer,
+    int bufferSize);
+
+HEICFILETYPEPLUSIO_API Status __stdcall WriteEncodedImage(
+    heif_context* context,
+    IOCallbacks* callbacks);
 
 HEICFILETYPEPLUSIO_API size_t __stdcall GetLibDe265VersionString(char* buffer, size_t length);
 

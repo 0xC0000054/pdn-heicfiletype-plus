@@ -23,11 +23,9 @@
 
 namespace HeicEncoder
 {
-    Status Encode(
+    Status EncodeImage(
         heif_context* const context,
-        const BitmapData* input,
-        const EncoderOptions* options,
-        const EncoderMetadata* metadata,
-        const CICPColorData& colorData,
-        const ProgressProc progressCallback);
+        heif_image* const image,
+        const EncoderOptions* const options,
+        heif_image_handle** encodedImage);
 }

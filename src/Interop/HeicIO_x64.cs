@@ -89,12 +89,33 @@ namespace HeicFileTypePlus.Interop
         internal static extern Status GetMetadata(SafeHeifImageHandle imageHandle, uint id, byte[] buffer, nuint bufferSize);
 
         [DllImport(DllName, CallingConvention = CallingConvention.StdCall)]
-        internal static extern Status SaveToFile(in BitmapData bitmapData,
-                                                 EncoderOptions options,
-                                                 [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(EncoderMetadataCustomMarshaler))] EncoderMetadata metadata,
-                                                 in NativeCicp cicp,
-                                                 SafeHandle callbacks,
-                                                 [MarshalAs(UnmanagedType.FunctionPtr)] HeifProgressCallback progressCallback);
+        internal static extern Status CreateHeifImage(HeifColorSpace colorSpace,
+                                                      HeifChroma chroma,
+                                                      int width,
+                                                      int height,
+                                                      int bitDepth,
+                                                      [MarshalAs(UnmanagedType.U1)] bool hasAlphaChannel,
+                                                      [MarshalAs(UnmanagedType.U1)] bool isAlphaChannelPremultiplied,
+                                                      out SafeHeifImageX64 image);
+
+        [DllImport(DllName, CallingConvention = CallingConvention.StdCall)]
+        internal static unsafe extern Status SetHeifImageColorInfo(SafeHeifImage image, byte* iccProfile, nuint iccProfileSize, in NativeCicp cicp);
+
+        [DllImport(DllName, CallingConvention = CallingConvention.StdCall)]
+        internal static extern Status EncodeHeifImage(SafeHeifContext context,
+                                                      SafeHeifImage image,
+                                                      EncoderOptions options,
+                                                      out SafeHeifImageHandleX64 encodedImageHandle);
+
+        [DllImport(DllName, CallingConvention = CallingConvention.StdCall)]
+        internal static unsafe extern Status SetEncodedImageMetadata(SafeHeifContext context,
+                                                                     SafeHeifImageHandle imageHandle,
+                                                                     MetadataType type,
+                                                                     byte* buffer,
+                                                                     int bufferSize);
+
+        [DllImport(DllName, CallingConvention = CallingConvention.StdCall)]
+        internal static extern Status WriteEncodedImage(SafeHeifContext context, SafeHandle callbacks);
 
         [DllImport(DllName, CallingConvention = CallingConvention.StdCall)]
         internal static extern unsafe nuint GetLibDe265VersionString(byte* buffer, nuint length);

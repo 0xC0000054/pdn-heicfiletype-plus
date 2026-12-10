@@ -46,7 +46,7 @@ Status AddExifToImage(heif_context* const context, heif_image_handle* const imag
     return Status::Ok;
 }
 
-Status AddICCProfileToImage(heif_image* const image, const uint8_t* profile, int profileSize)
+Status AddICCProfileToImage(heif_image* const image, const uint8_t* profile, size_t profileSize)
 {
     if (!image)
     {
@@ -55,7 +55,7 @@ Status AddICCProfileToImage(heif_image* const image, const uint8_t* profile, int
 
     if (profile && profileSize)
     {
-        heif_error error = heif_image_set_raw_color_profile(image, "prof", profile, static_cast<size_t>(profileSize));
+        heif_error error = heif_image_set_raw_color_profile(image, "prof", profile, profileSize);
 
         if (error.code != heif_error_Ok)
         {

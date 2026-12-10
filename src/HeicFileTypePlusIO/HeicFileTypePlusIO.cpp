@@ -48,6 +48,29 @@ namespace
     private:
         heif_context* context;
     };
+
+    Status AddImagePlane(heif_image* image, heif_channel channel, int width, int height, int bitDepth)
+    {
+        if (!image)
+        {
+            return Status::NullParameter;
+        }
+
+        heif_error error = heif_image_add_plane(image, channel, width, height, bitDepth);
+
+        if (error.code != heif_error_Ok)
+        {
+            switch (error.code)
+            {
+            case heif_error_Memory_allocation_error:
+                return Status::OutOfMemory;
+            default:
+                return Status::UnknownError;
+            }
+        }
+
+        return Status::Ok;
+    }
 }
 
 heif_context* __stdcall CreateContext()
@@ -400,40 +423,255 @@ Status __stdcall GetMetadata(heif_image_handle* imageHandle, heif_item_id id, ui
     return Status::Ok;
 }
 
-Status __stdcall SaveToFile(
-    const BitmapData* input,
-    const EncoderOptions* options,
-    const EncoderMetadata* metadata,
-    const CICPColorData* colorData,
-    IOCallbacks* callbacks,
-    const ProgressProc progress)
+Status __stdcall CreateHeifImage(
+    heif_colorspace colorSpace,
+    heif_chroma chroma,
+    int width,
+    int height,
+    int bitDepth,
+    bool hasAlphaChannel,
+    bool isAlphaChannelPremultiplied,
+    heif_image** image)
 {
-    if (!input || !options || !metadata || !colorData || !callbacks)
+    if (!image)
     {
         return Status::NullParameter;
     }
 
-    try
+    heif_image* tempImage = nullptr;
+
+    heif_error error = heif_image_create(width, height, colorSpace, chroma, &tempImage);
+
+    if (error.code != heif_error_Ok)
     {
-        ScopedHeifContext context;
-
-        Status status = HeicEncoder::Encode(context.get(), input, options, metadata, *colorData, progress);
-
-        if (status == Status::Ok)
+        switch (error.code)
         {
-            status = HeicWriter::SaveToFile(context.get(), callbacks, progress);
+        case heif_error_Memory_allocation_error:
+            return Status::OutOfMemory;
+        default:
+            return Status::UnknownError;
+        }
+    }
+
+    ScopedHeifImage scopedImage(tempImage);
+
+    if (colorSpace == heif_colorspace_RGB)
+    {
+        if (chroma == heif_chroma_444)
+        {
+            Status status = AddImagePlane(scopedImage.get(), heif_channel_R, width, height, bitDepth);
+
+            if (status != Status::Ok)
+            {
+                return status;
+            }
+
+            status = AddImagePlane(scopedImage.get(), heif_channel_G, width, height, bitDepth);
+
+            if (status != Status::Ok)
+            {
+                return status;
+            }
+
+            status = AddImagePlane(scopedImage.get(), heif_channel_B, width, height, bitDepth);
+
+            if (status != Status::Ok)
+            {
+                return status;
+            }
+
+            if (hasAlphaChannel)
+            {
+                status = AddImagePlane(scopedImage.get(), heif_channel_Alpha, width, height, bitDepth);
+
+                if (status != Status::Ok)
+                {
+                    return status;
+                }
+            }
+        }
+        else if (chroma == heif_chroma_interleaved_RGB
+            || chroma == heif_chroma_interleaved_RGBA
+            || chroma == heif_chroma_interleaved_RRGGBB_BE
+            || chroma == heif_chroma_interleaved_RRGGBBAA_BE
+            || chroma == heif_chroma_interleaved_RRGGBB_LE
+            || chroma == heif_chroma_interleaved_RRGGBBAA_LE)
+        {
+            Status status = AddImagePlane(scopedImage.get(), heif_channel_interleaved, width, height, bitDepth);
+
+            if (status != Status::Ok)
+            {
+                return status;
+            }
+        }
+        else
+        {
+            return Status::InvalidParameter;
+        }
+    }
+    else if (colorSpace == heif_colorspace_monochrome)
+    {
+        if (chroma != heif_chroma_planar)
+        {
+            return Status::InvalidParameter;
         }
 
-        return status;
+        Status status = AddImagePlane(scopedImage.get(), heif_channel_Y, width, height, bitDepth);
+
+        if (status != Status::Ok)
+        {
+            return status;
+        }
+
+        if (hasAlphaChannel)
+        {
+            status = AddImagePlane(scopedImage.get(), heif_channel_Alpha, width, height, bitDepth);
+
+            if (status != Status::Ok)
+            {
+                return status;
+            }
+        }
     }
-    catch (const std::bad_alloc&)
+    else if (colorSpace == heif_colorspace_YCbCr)
     {
-        return Status::OutOfMemory;
+        if (chroma != heif_chroma_420
+            && chroma != heif_chroma_422
+            && chroma != heif_chroma_444)
+        {
+            return Status::InvalidParameter;
+        }
+
+        Status status = AddImagePlane(scopedImage.get(), heif_channel_Y, width, height, bitDepth);
+
+        if (status != Status::Ok)
+        {
+            return status;
+        }
+
+        int chromaWidth;
+
+        switch (chroma)
+        {
+        case heif_chroma_420:
+        case heif_chroma_422:
+            chromaWidth = width / 2;
+            break;
+        case heif_chroma_444:
+        default:
+            chromaWidth = width;
+            break;
+        }
+
+        int chromaHeight;
+
+        switch (chroma)
+        {
+        case heif_chroma_420:
+            chromaHeight = height / 2;
+            break;
+        case heif_chroma_422:
+        case heif_chroma_444:
+        default:
+            chromaHeight = height;
+            break;
+        }
+
+        status = AddImagePlane(scopedImage.get(), heif_channel_Cr, chromaWidth, chromaHeight, bitDepth);
+
+        if (status != Status::Ok)
+        {
+            return status;
+        }
+
+        status = AddImagePlane(scopedImage.get(), heif_channel_Cb, chromaWidth, chromaHeight, bitDepth);
+
+        if (status != Status::Ok)
+        {
+            return status;
+        }
+
+        if (hasAlphaChannel)
+        {
+            status = AddImagePlane(scopedImage.get(), heif_channel_Alpha, width, height, bitDepth);
+
+            if (status != Status::Ok)
+            {
+                return status;
+            }
+        }
     }
-    catch (...)
+
+    if (hasAlphaChannel && isAlphaChannelPremultiplied)
     {
-        return Status::EncodeFailed;
+        heif_image_set_premultiplied_alpha(scopedImage.get(), true);
     }
+
+    *image = scopedImage.release();
+    return Status::Ok;
+}
+
+Status __stdcall SetHeifImageColorInfo(heif_image* image, const uint8_t* iccProfile, size_t iccProfileSize, const CICPColorData& cicp)
+{
+    if (!image)
+    {
+        return Status::NullParameter;
+    }
+
+    Status status = Status::Ok;
+
+    if (iccProfile && iccProfileSize)
+    {
+        status = AddICCProfileToImage(image, iccProfile, iccProfileSize);
+    }
+
+    if (status == Status::Ok)
+    {
+        // The CICP color data is always added to the image, it will be
+        // stored in the HEVC VUI data if the image has an ICC color profile.
+        status = AddNclxProfileToImage(image, cicp);
+    }
+
+    return status;
+}
+
+Status __stdcall EncodeHeifImage(
+    heif_context* context,
+    heif_image* image,
+    const EncoderOptions* options,
+    heif_image_handle** encodedImage)
+{
+    return HeicEncoder::EncodeImage(context, image, options, encodedImage);
+}
+
+Status __stdcall SetEncodedImageMetadata(
+    heif_context* const context,
+    heif_image_handle* const image,
+    MetadataType type,
+    const uint8_t* buffer,
+    int bufferSize)
+{
+    Status status = Status::Ok;
+
+    switch (type)
+    {
+    case MetadataType::Exif:
+        status = AddExifToImage(context, image, buffer, bufferSize);
+        break;
+    case MetadataType::Xmp:
+        status = AddXmpToImage(context, image, buffer, bufferSize);
+        break;
+    default:
+        status = Status::InvalidParameter;
+        break;
+    }
+
+    return status;
+}
+
+Status __stdcall WriteEncodedImage(heif_context* context, IOCallbacks* callbacks)
+{
+    return HeicWriter::WriteEncodedImage(context, callbacks);
 }
 
 size_t __stdcall GetLibDe265VersionString(char* buffer, size_t length)

@@ -35,7 +35,7 @@ namespace
     }
 }
 
-Status HeicWriter::SaveToFile(heif_context* const context, IOCallbacks* const callbacks, const ProgressProc progressCallback)
+Status HeicWriter::WriteEncodedImage(heif_context* const context, IOCallbacks* const callbacks)
 {
     if (!context || !callbacks)
     {
@@ -54,14 +54,6 @@ Status HeicWriter::SaveToFile(heif_context* const context, IOCallbacks* const ca
             return Status::OutOfMemory;
         default:
             return Status::WriteError;
-        }
-    }
-
-    if (progressCallback)
-    {
-        if (!progressCallback(AfterFileWrite))
-        {
-            return Status::UserCanceled;
         }
     }
 

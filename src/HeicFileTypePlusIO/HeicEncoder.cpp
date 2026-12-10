@@ -17,9 +17,6 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include "HeicEncoder.h"
-#include "ChromaSubsampling.h"
-#include "HeicMetadata.h"
-#include "ProgressSteps.h"
 
 namespace
 {
@@ -205,18 +202,23 @@ namespace
 
         return status;
     }
+}
 
-    Status EncodeImage(
-        heif_context* const context,
-        heif_image* const image,
-        const EncoderOptions* const  options,
-        ScopedHeifImageHandle& encodedImage)
+Status HeicEncoder::EncodeImage(
+    heif_context* const context,
+    heif_image* const image,
+    const EncoderOptions* const options,
+    heif_image_handle** encodedImage)
+{
+    if (!context || !image || !options)
     {
-        if (!context || !image || !options)
-        {
-            return Status::NullParameter;
-        }
+        return Status::NullParameter;
+    }
 
+    *encodedImage = nullptr;
+
+    try
+    {
         ScopedHeifEncoder encoder;
 
         Status status = GetEncoder(context, encoder);
@@ -227,9 +229,7 @@ namespace
 
             if (status == Status::Ok)
             {
-                heif_image_handle* outputImage;
-
-                heif_error error = heif_context_encode_image(context, image, encoder.get(), nullptr, &outputImage);
+                heif_error error = heif_context_encode_image(context, image, encoder.get(), nullptr, encodedImage);
 
                 if (error.code != heif_error_Ok)
                 {
@@ -240,123 +240,7 @@ namespace
                         break;
                     default:
                         status = Status::EncodeFailed;
-                    }
-                }
-
-                if (status == Status::Ok)
-                {
-                    encodedImage.reset(outputImage);
-                }
-            }
-        }
-
-        return status;
-    }
-
-    Status AddColorProfile(
-        heif_image* const image,
-        const CICPColorData& cicp,
-        const uint8_t* iccProfile,
-        int iccProfileSize)
-    {
-        if (!image)
-        {
-            return Status::NullParameter;
-        }
-
-        Status status = Status::Ok;
-
-        if (iccProfile && iccProfileSize)
-        {
-            status = AddICCProfileToImage(image, iccProfile, iccProfileSize);
-        }
-
-        if (status == Status::Ok)
-        {
-            // The CICP color data is always added to the image, it will be
-            // stored in the HEVC VUI data if the image has an ICC color profile.
-            status = AddNclxProfileToImage(image, cicp);
-        }
-
-        return status;
-    }
-
-    Status AddExifAndXmpMetadata(
-        heif_context* const context,
-        heif_image_handle* const image,
-        const EncoderMetadata* metadata)
-    {
-        if (!context || !image || !metadata)
-        {
-            return Status::NullParameter;
-        }
-
-        Status status = AddExifToImage(context, image, metadata->exif, metadata->exifSize);
-
-        if (status == Status::Ok)
-        {
-            status = AddXmpToImage(context, image, metadata->xmp, metadata->xmpSize);
-        }
-
-        return status;
-    }
-}
-
-Status HeicEncoder::Encode(
-    heif_context* const context,
-    const BitmapData* input,
-    const EncoderOptions* options,
-    const EncoderMetadata* metadata,
-    const CICPColorData& colorData,
-    const ProgressProc progressCallback)
-{
-    if (!context || !input || !options || !metadata)
-    {
-        return Status::NullParameter;
-    }
-
-    if (progressCallback)
-    {
-        if (!progressCallback(BeforeImageConversion))
-        {
-            return Status::UserCanceled;
-        }
-    }
-
-    try
-    {
-        ScopedHeifImage yuvImage;
-
-        Status status = ConvertToHeifImage(input, colorData, options->yuvFormat, yuvImage);
-
-        if (status == Status::Ok)
-        {
-            if (progressCallback)
-            {
-                if (!progressCallback(BeforeCompression))
-                {
-                    return Status::UserCanceled;
-                }
-            }
-
-            status = AddColorProfile(yuvImage.get(), colorData, metadata->iccProfile, metadata->iccProfileSize);
-
-            if (status == Status::Ok)
-            {
-                ScopedHeifImageHandle encodedImage;
-
-                status = EncodeImage(context, yuvImage.get(), options, encodedImage);
-
-                if (status == Status::Ok)
-                {
-                    status = AddExifAndXmpMetadata(context, encodedImage.get(), metadata);
-
-                    if (progressCallback && status == Status::Ok)
-                    {
-                        if (!progressCallback(AfterCompression))
-                        {
-                            status = Status::UserCanceled;
-                        }
+                        break;
                     }
                 }
             }

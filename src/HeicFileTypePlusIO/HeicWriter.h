@@ -23,5 +23,5 @@
 
 namespace HeicWriter
 {
-    Status SaveToFile(heif_context* const context, IOCallbacks* const callbacks, const ProgressProc progressCallback);
+    Status WriteEncodedImage(heif_context* const context, IOCallbacks* const callbacks);
 }

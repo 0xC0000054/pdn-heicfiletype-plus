@@ -17,6 +17,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 using HeicFileTypePlus.Interop;
+using PaintDotNet;
 using PaintDotNet.FileTypes;
 using PaintDotNet.Imaging;
 using System;
@@ -449,32 +450,204 @@ namespace HeicFileTypePlus
             }
         }
 
-        internal static unsafe void SaveToFile(IFileTypeBitmapLock<ColorBgra32> compositeLock,
-                                               EncoderOptions options,
-                                               EncoderMetadata metadata,
-                                               in CicpColorSpace colorData,
-                                               HeifFileIO fileIO,
-                                               HeifProgressCallback progressCallback)
+        internal static SafeHeifImage CreateImage(HeifColorSpace colorSpace,
+                                         HeifChroma chroma,
+                                         int width,
+                                         int height,
+                                         int bitDepth,
+                                         bool hasAlphaChannel,
+                                         bool isAlphaChannelPremultiplied)
         {
-            BitmapData bitmapData = new()
+            SafeHeifImage safeHeifImage = null!;
+
+            if (RuntimeInformation.ProcessArchitecture == Architecture.X64)
             {
-                scan0 = (byte*)compositeLock.Buffer,
-                width = compositeLock.Size.Width,
-                height = compositeLock.Size.Height,
-                stride = compositeLock.BufferStride
-            };
+                Status status = HeicIO_x64.CreateHeifImage(colorSpace, chroma, width, height, bitDepth, hasAlphaChannel, isAlphaChannelPremultiplied,
+                                                       out SafeHeifImageX64 safeImage);
 
-            NativeCicp nativeCicp = new(colorData);
+                if (status == Status.Ok)
+                {
+                    safeHeifImage = safeImage;
+                }
+                else
+                {
+                    HandleReadError(status);
+                }
+            }
+            else if (RuntimeInformation.ProcessArchitecture == Architecture.Arm64)
+            {
+                Status status = HeicIO_ARM64.CreateHeifImage(colorSpace,
+                                                             chroma,
+                                                             width,
+                                                             height,
+                                                             bitDepth,
+                                                             hasAlphaChannel,
+                                                             isAlphaChannelPremultiplied,
+                                                             out SafeHeifImageARM64 safeImage);
 
+                if (status == Status.Ok)
+                {
+                    safeHeifImage = safeImage;
+                }
+                else
+                {
+                    HandleReadError(status);
+                }
+            }
+            else
+            {
+                throw new PlatformNotSupportedException();
+            }
+
+            return safeHeifImage;
+        }
+
+        internal static unsafe void SetHeifImageColorInfo(HeifImage image, byte[]? iccProfile, in CicpColorSpace cicp)
+        {
+            Status status = Status.Ok;
+
+            NativeCicp nativeCicp = new(cicp);
+
+            if (RuntimeInformation.ProcessArchitecture == Architecture.X64)
+            {
+                if (iccProfile != null && iccProfile.Length > 0)
+                {
+                    fixed (byte* iccProfilePtr = iccProfile)
+                    {
+                        status = HeicIO_x64.SetHeifImageColorInfo(image.SafeHeifImage,
+                                                                  iccProfilePtr,
+                                                                  (uint)iccProfile.Length,
+                                                                  nativeCicp);
+                    }
+                }
+                else
+                {
+                    status = HeicIO_x64.SetHeifImageColorInfo(image.SafeHeifImage,
+                                                              null,
+                                                              0,
+                                                              nativeCicp);
+                }
+            }
+            else if (RuntimeInformation.ProcessArchitecture == Architecture.Arm64)
+            {
+                if (iccProfile != null && iccProfile.Length > 0)
+                {
+                    fixed (byte* iccProfilePtr = iccProfile)
+                    {
+                        status = HeicIO_ARM64.SetHeifImageColorInfo(image.SafeHeifImage,
+                                                                    iccProfilePtr,
+                                                                    (uint)iccProfile.Length,
+                                                                    nativeCicp);
+                    }
+                }
+                else
+                {
+                    status = HeicIO_ARM64.SetHeifImageColorInfo(image.SafeHeifImage,
+                                                                null,
+                                                                0,
+                                                                nativeCicp);
+                }
+            }
+            else
+            {
+                throw new PlatformNotSupportedException();
+            }
+
+            if (status != Status.Ok)
+            {
+                HandleReadError(status);
+            }
+        }
+
+        internal static SafeHeifImageHandle EncodeHeifImage(SafeHeifContext context, HeifImage image, EncoderOptions options)
+        {
+            SafeHeifImageHandle safeHeifImageHandle = null!;
+
+            if (RuntimeInformation.ProcessArchitecture == Architecture.X64)
+            {
+                Status status = HeicIO_x64.EncodeHeifImage(context, image.SafeHeifImage, options, out SafeHeifImageHandleX64 encodedImageHandle);
+
+                if (status == Status.Ok)
+                {
+                    safeHeifImageHandle = encodedImageHandle;
+                }
+                else
+                {
+                    HandleReadError(status);
+                }
+            }
+            else if (RuntimeInformation.ProcessArchitecture == Architecture.Arm64)
+            {
+                Status status = HeicIO_ARM64.EncodeHeifImage(context, image.SafeHeifImage, options, out SafeHeifImageHandleARM64 encodedImageHandle);
+
+                if (status == Status.Ok)
+                {
+                    safeHeifImageHandle = encodedImageHandle;
+                }
+                else
+                {
+                    HandleReadError(status);
+                }
+            }
+            else
+            {
+                throw new PlatformNotSupportedException();
+            }
+
+            return safeHeifImageHandle;
+        }
+
+        internal static unsafe void SetEncodedImageMetadata(SafeHeifContext context, SafeHeifImageHandle imageHandle, MetadataType type, byte[]? data)
+        {
+            if (data != null && data.Length > 0)
+            {
+                Status status = Status.Ok;
+
+                if (RuntimeInformation.ProcessArchitecture == Architecture.X64)
+                {
+                    fixed (byte* ptr = data)
+                    {
+                        status = HeicIO_x64.SetEncodedImageMetadata(context,
+                                                                    imageHandle,
+                                                                    type,
+                                                                    ptr,
+                                                                    data.Length);
+                    }
+                }
+                else if (RuntimeInformation.ProcessArchitecture == Architecture.Arm64)
+                {
+                    fixed (byte* ptr = data)
+                    {
+                        status = HeicIO_ARM64.SetEncodedImageMetadata(context,
+                                                                      imageHandle,
+                                                                      type,
+                                                                      ptr,
+                                                                      data.Length);
+                    }
+                }
+                else
+                {
+                    throw new PlatformNotSupportedException();
+                }
+
+                if (status != Status.Ok)
+                {
+                    HandleReadError(status);
+                } 
+            }
+        }
+
+        internal static void WriteEncodedImage(SafeHeifContext context, HeifFileIO fileIO)
+        {
             Status status;
 
             if (RuntimeInformation.ProcessArchitecture == Architecture.X64)
             {
-                status = HeicIO_x64.SaveToFile(in bitmapData, options, metadata, in nativeCicp, fileIO.IOCallbacksHandle, progressCallback);
+                status = HeicIO_x64.WriteEncodedImage(context, fileIO.IOCallbacksHandle);
             }
             else if (RuntimeInformation.ProcessArchitecture == Architecture.Arm64)
             {
-                status = HeicIO_ARM64.SaveToFile(in bitmapData, options, metadata, in nativeCicp, fileIO.IOCallbacksHandle, progressCallback);
+                status = HeicIO_ARM64.WriteEncodedImage(context, fileIO.IOCallbacksHandle);
             }
             else
             {
