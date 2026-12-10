@@ -200,6 +200,8 @@ Status __stdcall DecodeImage(
 
     info->colorSpace = heif_image_get_colorspace(*outputImage);
     info->chroma = heif_image_get_chroma_format(*outputImage);
+    info->width = heif_image_get_primary_width(*outputImage);
+    info->height = heif_image_get_primary_height(*outputImage);
     return Status::Ok;
 }
 

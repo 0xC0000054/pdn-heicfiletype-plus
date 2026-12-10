@@ -107,6 +107,8 @@ struct DecodedImageInfo
 {
     heif_colorspace colorSpace;
     heif_chroma chroma;
+    int width;
+    int height;
 };
 
 struct BitmapData
@@ -198,7 +200,7 @@ HEICFILETYPEPLUSIO_API Status __stdcall DecodeImage(
     heif_colorspace colorSpace,
     heif_chroma chroma,
     heif_image** outputImage,
-    DecodedImageInfo* info);
+    ImageInfo* info);
 
 HEICFILETYPEPLUSIO_API uint8_t* __stdcall GetHeifImageChannel(heif_image* image, heif_channel channel, int* channelStride);
 

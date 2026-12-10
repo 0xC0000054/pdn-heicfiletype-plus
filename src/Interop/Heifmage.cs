@@ -24,29 +24,32 @@ namespace HeicFileTypePlus.Interop
     internal sealed class HeifImage : Disposable
     {
         private readonly SafeHeifImage image;
-        private readonly HeifImageInfo info;
-        private readonly IHeifImageHandle imageHandle;
 
         public HeifImage(IHeifImageHandle imageHandle, SafeHeifImage image, HeifImageInfo info)
         {
             this.image = image ?? throw new ArgumentNullException(nameof(image));
-            this.info = info ?? throw new ArgumentNullException(nameof(info));
-            this.imageHandle = imageHandle ?? throw new ArgumentNullException(nameof(imageHandle));
+            this.ColorSpace = info.colorSpace;
+            this.Chroma = info.chroma;
+            this.Width = info.width;
+            this.Height = info.height;
+            this.BitDepth = imageHandle.BitDepth;
+            this.HasAlphaChannel = imageHandle.HasAlphaChannel;
+            this.IsAlphaChannelPremultiplied = imageHandle.IsAlphaChannelPremultiplied;
         }
 
-        public HeifColorSpace ColorSpace => this.info.colorSpace;
+        public HeifColorSpace ColorSpace { get; }
 
-        public HeifChroma Chroma => this.info.chroma;
+        public HeifChroma Chroma { get; }
 
-        public int Width => this.imageHandle.Width;
+        public int Width { get; }
 
-        public int Height => this.imageHandle.Height;
+        public int Height { get; }
 
-        public int BitDepth => this.imageHandle.BitDepth;
+        public int BitDepth { get; }
 
-        public bool HasAlphaChannel => this.imageHandle.HasAlphaChannel;
+        public bool HasAlphaChannel { get; }
 
-        public bool IsAlphaChannelPremultiplied => this.imageHandle.IsAlphaChannelPremultiplied;
+        public bool IsAlphaChannelPremultiplied { get; }
 
         public unsafe HeifImageChannel GetChannel(HeifChannel channel)
         {

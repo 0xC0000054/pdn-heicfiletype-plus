@@ -25,11 +25,15 @@ namespace HeicFileTypePlus.Interop
     {
         public HeifColorSpace colorSpace;
         public HeifChroma chroma;
+        public int width;
+        public int height;
 
         public HeifImageInfo()
         {
             this.colorSpace = HeifColorSpace.Undefined;
             this.chroma = HeifChroma.Undefined;
+            this.width = 0;
+            this.height = 0;
         }
     }
 }
