@@ -471,7 +471,7 @@ namespace HeicFileTypePlus
                 }
                 else
                 {
-                    HandleReadError(status);
+                    HandleWriteError(status);
                 }
             }
             else if (RuntimeInformation.ProcessArchitecture == Architecture.Arm64)
@@ -491,7 +491,7 @@ namespace HeicFileTypePlus
                 }
                 else
                 {
-                    HandleReadError(status);
+                    HandleWriteError(status);
                 }
             }
             else
@@ -555,7 +555,7 @@ namespace HeicFileTypePlus
 
             if (status != Status.Ok)
             {
-                HandleReadError(status);
+                HandleWriteError(status);
             }
         }
 
@@ -573,7 +573,7 @@ namespace HeicFileTypePlus
                 }
                 else
                 {
-                    HandleReadError(status);
+                    HandleWriteError(status);
                 }
             }
             else if (RuntimeInformation.ProcessArchitecture == Architecture.Arm64)
@@ -586,7 +586,7 @@ namespace HeicFileTypePlus
                 }
                 else
                 {
-                    HandleReadError(status);
+                    HandleWriteError(status);
                 }
             }
             else
@@ -632,7 +632,7 @@ namespace HeicFileTypePlus
 
                 if (status != Status.Ok)
                 {
-                    HandleReadError(status);
+                    HandleWriteError(status);
                 } 
             }
         }
