@@ -112,11 +112,25 @@ namespace HeicFileTypePlus
             {
                 if (grayscale)
                 {
-                    WriteGrayscaleToHeifImage(compositeLock, image);
+                    if (hasAlphaChannel)
+                    {
+                        WriteGrayscaleAlphaToHeifImage(compositeLock, image);
+                    }
+                    else
+                    {
+                        WriteGrayscaleToHeifImage(compositeLock, image);
+                    }
                 }
                 else
                 {
-                    WriteRgbToHeifImage(compositeLock, image);
+                    if (hasAlphaChannel)
+                    {
+                        WriteRgbaToHeifImage(compositeLock, image);
+                    }
+                    else
+                    {
+                        WriteRgbToHeifImage(compositeLock, image);
+                    }
                 }
 
                 HeicNative.SetHeifImageColorInfo(image, metadata.iccProfile, colorData);
@@ -244,34 +258,92 @@ namespace HeicFileTypePlus
             HeifImageChannel grayChannel = heifImage.GetChannel(HeifChannel.Y);
 
             PixelKernels.ExtractChannel(grayChannel.AsRegionPtr<byte>(), bitmapLock.AsRegionPtr(), 0);
+        }
 
-            if (heifImage.HasAlphaChannel)
+        private static void WriteGrayscaleAlphaToHeifImage(IFileTypeBitmapLock<ColorBgra32> bitmapLock, HeifImage heifImage)
+        {
+            HeifImageChannel grayChannel = heifImage.GetChannel(HeifChannel.Y);
+            HeifImageChannel alphaChannel = heifImage.GetChannel(HeifChannel.Alpha);
+
+            RegionPtr<ColorBgra32> sourceRegion = bitmapLock.AsRegionPtr();
+            RegionPtr<byte> grayRegion = grayChannel.AsRegionPtr<byte>();
+            RegionPtr<byte> alphaRegion = alphaChannel.AsRegionPtr<byte>();
+
+            for (int y = 0; y < sourceRegion.Height; y++)
             {
-                HeifImageChannel alphaChannel = heifImage.GetChannel(HeifChannel.Alpha);
+                RegionRowPtr<ColorBgra32> sourceRow = sourceRegion.Rows[y];
+                RegionRowPtr<byte> grayDestRow = grayRegion.Rows[y];
+                RegionRowPtr<byte> alphaDestRow = alphaRegion.Rows[y];
 
-                PixelKernels.ExtractChannel(alphaChannel.AsRegionPtr<byte>(), bitmapLock.AsRegionPtr(), 3);
+                for (int x = 0; x < sourceRow.Width; x++)
+                {
+                    ColorBgra32 source = sourceRow[x];
+
+                    grayDestRow[x] = source.B;
+                    alphaDestRow[x] = source.A;
+                }
             }
         }
 
         private static void WriteRgbToHeifImage(IFileTypeBitmapLock<ColorBgra32> bitmapLock, HeifImage heifImage)
         {
             HeifImageChannel redChannel = heifImage.GetChannel(HeifChannel.R);
-
-            PixelKernels.ExtractChannel(redChannel.AsRegionPtr<byte>(), bitmapLock.AsRegionPtr(), 2);
-
             HeifImageChannel greenChannel = heifImage.GetChannel(HeifChannel.G);
-
-            PixelKernels.ExtractChannel(greenChannel.AsRegionPtr<byte>(), bitmapLock.AsRegionPtr(), 1);
-
             HeifImageChannel blueChannel = heifImage.GetChannel(HeifChannel.B);
 
-            PixelKernels.ExtractChannel(blueChannel.AsRegionPtr<byte>(), bitmapLock.AsRegionPtr(), 0);
+            RegionPtr<ColorBgra32> sourceRegion = bitmapLock.AsRegionPtr();
+            RegionPtr<byte> redRegion = redChannel.AsRegionPtr<byte>();
+            RegionPtr<byte> greenRegion = greenChannel.AsRegionPtr<byte>();
+            RegionPtr<byte> blueRegion = blueChannel.AsRegionPtr<byte>();
 
-            if (heifImage.HasAlphaChannel)
+            for (int y = 0; y < sourceRegion.Height; y++)
             {
-                HeifImageChannel alphaChannel = heifImage.GetChannel(HeifChannel.Alpha);
+                RegionRowPtr<ColorBgra32> sourceRow = sourceRegion.Rows[y];
+                RegionRowPtr<byte> redDestRow = redRegion.Rows[y];
+                RegionRowPtr<byte> greenDestRow = greenRegion.Rows[y];
+                RegionRowPtr<byte> blueDestRow = blueRegion.Rows[y];
 
-                PixelKernels.ExtractChannel(alphaChannel.AsRegionPtr<byte>(), bitmapLock.AsRegionPtr(), 3);
+                for (int x = 0; x < sourceRow.Width; x++)
+                {
+                    ColorBgra32 source = sourceRow[x];
+
+                    redDestRow[x] = source.R;
+                    greenDestRow[x] = source.G;
+                    blueDestRow[x] = source.B;
+                }
+            }
+        }
+
+        private static void WriteRgbaToHeifImage(IFileTypeBitmapLock<ColorBgra32> bitmapLock, HeifImage heifImage)
+        {
+            HeifImageChannel redChannel = heifImage.GetChannel(HeifChannel.R);
+            HeifImageChannel greenChannel = heifImage.GetChannel(HeifChannel.G);
+            HeifImageChannel blueChannel = heifImage.GetChannel(HeifChannel.B);
+            HeifImageChannel alphaChannel = heifImage.GetChannel(HeifChannel.Alpha);
+
+            RegionPtr<ColorBgra32> sourceRegion = bitmapLock.AsRegionPtr();
+            RegionPtr<byte> redRegion = redChannel.AsRegionPtr<byte>();
+            RegionPtr<byte> greenRegion = greenChannel.AsRegionPtr<byte>();
+            RegionPtr<byte> blueRegion = blueChannel.AsRegionPtr<byte>();
+            RegionPtr<byte> alphaRegion = alphaChannel.AsRegionPtr<byte>();
+
+            for (int y = 0; y < sourceRegion.Height; y++)
+            {
+                RegionRowPtr<ColorBgra32> sourceRow = sourceRegion.Rows[y];
+                RegionRowPtr<byte> redDestRow = redRegion.Rows[y];
+                RegionRowPtr<byte> greenDestRow = greenRegion.Rows[y];
+                RegionRowPtr<byte> blueDestRow = blueRegion.Rows[y];
+                RegionRowPtr<byte> alphaDestRow = alphaRegion.Rows[y];
+
+                for (int x = 0; x < sourceRow.Width; x++)
+                {
+                    ColorBgra32 source = sourceRow[x];
+
+                    redDestRow[x] = source.R;
+                    greenDestRow[x] = source.G;
+                    blueDestRow[x] = source.B;
+                    alphaDestRow[x] = source.A;
+                }
             }
         }
 
