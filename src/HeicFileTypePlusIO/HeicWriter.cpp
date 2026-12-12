@@ -17,7 +17,6 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include "HeicWriter.h"
-#include "ProgressSteps.h"
 
 namespace
 {
