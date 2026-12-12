@@ -257,6 +257,7 @@ namespace HeicFileTypePlus
         {
             HeifImageChannel grayChannel = heifImage.GetChannel(HeifChannel.Y);
 
+            // Extract the blue color channel, for a grayscale image it doesn't matter which color channel we read.
             PixelKernels.ExtractChannel(grayChannel.AsRegionPtr<byte>(), bitmapLock.AsRegionPtr(), 0);
         }
 
