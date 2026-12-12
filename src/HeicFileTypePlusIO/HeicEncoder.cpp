@@ -210,7 +210,7 @@ Status HeicEncoder::EncodeImage(
     const EncoderOptions* const options,
     heif_image_handle** encodedImage)
 {
-    if (!context || !image || !options)
+    if (!context || !image || !options || !encodedImage)
     {
         return Status::NullParameter;
     }
