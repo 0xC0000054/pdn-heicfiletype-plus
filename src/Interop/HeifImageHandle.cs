@@ -51,8 +51,6 @@ namespace HeicFileTypePlus.Interop
 
         public double? MaxDisplayMasteringLuminance => this.lazyMaxDisplayMasteringLuminance.Value;
 
-        public ImageHandleColorProfileType ColorProfileType => this.info.colorProfileType;
-
         public bool HasAlphaChannel => this.info.hasAlphaChannel;
 
         public bool IsAlphaChannelPremultiplied => this.info.isAlphaChannelPremultiplied;
@@ -83,7 +81,7 @@ namespace HeicFileTypePlus.Interop
         {
             byte[]? profileBytes = null;
 
-            if (!this.IsDisposed && this.ColorProfileType == ImageHandleColorProfileType.Icc)
+            if (!this.IsDisposed)
             {
                 nuint size = HeicNative.GetICCProfileSize(this.safeHeifImageHandle);
 
@@ -115,14 +113,7 @@ namespace HeicFileTypePlus.Interop
 
         private CicpColorSpace? CacheCicpColorSpace()
         {
-            CicpColorSpace? cicp = null;
-
-            if (this.ColorProfileType == ImageHandleColorProfileType.Cicp)
-            {
-                HeicNative.GetCICPColorData(this.safeHeifImageHandle, out CicpColorSpace nativeCicp);
-
-                cicp = nativeCicp;
-            }            
+            HeicNative.GetCICPColorData(this.safeHeifImageHandle, out CicpColorSpace cicp);
 
             return cicp;
         }

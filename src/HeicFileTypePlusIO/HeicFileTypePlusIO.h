@@ -84,19 +84,11 @@ struct CICPColorData
 
 static_assert(sizeof(CICPColorData) == 4);
 
-enum class ImageHandleColorProfileType
-{
-    NotPresent,
-    Icc,
-    Cicp
-};
-
 struct ImageHandleInfo
 {
     int width;
     int height;
     int bitDepth;
-    ImageHandleColorProfileType colorProfileType;
     bool hasAlpha;
     bool isAlphaChannelPremultiplied;
 };

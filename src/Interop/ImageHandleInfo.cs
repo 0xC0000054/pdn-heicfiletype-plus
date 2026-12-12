@@ -26,7 +26,6 @@ namespace HeicFileTypePlus.Interop
         public int width;
         public int height;
         public int bitDepth;
-        public ImageHandleColorProfileType colorProfileType;
         public bool hasAlphaChannel;
         public bool isAlphaChannelPremultiplied;
     }

@@ -142,14 +142,11 @@ namespace HeicFileTypePlus
                         // Gray, an embedded ICC profile, or an untagged image: use whatever
                         // color context the decoder produced.
 
-                        if (primaryImageHandle.ColorProfileType == ImageHandleColorProfileType.Icc)
-                        {
-                            byte[]? iccProfile = primaryImageHandle.GetIccProfile();
+                        byte[]? iccProfile = primaryImageHandle.GetIccProfile();
 
-                            if (iccProfile != null)
-                            {
-                                documentColorContext = ColorContextUtil.TryCreateFromRgbProfile(iccProfile, imagingFactory);
-                            }
+                        if (iccProfile != null)
+                        {
+                            documentColorContext = ColorContextUtil.TryCreateFromRgbProfile(iccProfile, imagingFactory);
                         }
 
                         // Fall back to SRGB if we don't have a supported ICC profile.

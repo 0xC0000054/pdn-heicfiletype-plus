@@ -165,22 +165,6 @@ Status __stdcall GetPrimaryImage(
     info->width = heif_image_handle_get_width(*primaryImageHandle);
     info->height = heif_image_handle_get_height(*primaryImageHandle);
     info->bitDepth = heif_image_handle_get_luma_bits_per_pixel(*primaryImageHandle);
-
-    switch (heif_image_handle_get_color_profile_type(*primaryImageHandle))
-    {
-    case heif_color_profile_type_prof:
-    case heif_color_profile_type_rICC:
-        info->colorProfileType = ImageHandleColorProfileType::Icc;
-        break;
-    case heif_color_profile_type_nclx:
-        info->colorProfileType = ImageHandleColorProfileType::Cicp;
-        break;
-    case heif_color_profile_type_not_present:
-    default:
-        info->colorProfileType = ImageHandleColorProfileType::NotPresent;
-        break;
-    }
-
     info->hasAlpha = heif_image_handle_has_alpha_channel(*primaryImageHandle);
     info->isAlphaChannelPremultiplied = info->hasAlpha && heif_image_handle_is_premultiplied_alpha(*primaryImageHandle);
 
