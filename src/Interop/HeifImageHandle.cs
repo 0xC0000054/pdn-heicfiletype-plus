@@ -26,7 +26,7 @@ namespace HeicFileTypePlus.Interop
     {
         private readonly SafeHeifImageHandle safeHeifImageHandle;
         private readonly ImageHandleInfo info;
-        private readonly Lazy<CicpColorSpace?> lazyCICPColorSpace;
+        private readonly Lazy<CicpColorSpace> lazyCICPColorSpace;
         private readonly Lazy<ushort?> lazyMaxContentLightLevel;
         private readonly Lazy<double?> lazyMaxDisplayMasteringLuminance;
 
@@ -34,7 +34,7 @@ namespace HeicFileTypePlus.Interop
         {
             this.safeHeifImageHandle = safeHeifImageHandle ?? throw new ArgumentNullException(nameof(safeHeifImageHandle));
             this.info = info ?? throw new ArgumentNullException(nameof(info));
-            this.lazyCICPColorSpace = new Lazy<CicpColorSpace?>(CacheCicpColorSpace);
+            this.lazyCICPColorSpace = new Lazy<CicpColorSpace>(CacheCicpColorSpace);
             this.lazyMaxContentLightLevel = new Lazy<ushort?>(CacheMaxContentLightLevel);
             this.lazyMaxDisplayMasteringLuminance = new Lazy<double?>(CacheMaxDisplayMasteringLuminance);
         }
@@ -45,7 +45,7 @@ namespace HeicFileTypePlus.Interop
 
         public int BitDepth => this.info.bitDepth;
 
-        public CicpColorSpace? CicpColorSpace => this.lazyCICPColorSpace.Value;
+        public CicpColorSpace CicpColorSpace => this.lazyCICPColorSpace.Value;
 
         public ushort? MaxContentLightLevel => this.lazyMaxContentLightLevel.Value;
 
@@ -111,11 +111,9 @@ namespace HeicFileTypePlus.Interop
             base.Dispose(disposing);
         }
 
-        private CicpColorSpace? CacheCicpColorSpace()
+        private CicpColorSpace CacheCicpColorSpace()
         {
-            HeicNative.GetCICPColorData(this.safeHeifImageHandle, out CicpColorSpace cicp);
-
-            return cicp;
+            return HeicNative.GetCICPColorData(this.safeHeifImageHandle);
         }
 
         private ushort? CacheMaxContentLightLevel()

@@ -284,7 +284,7 @@ namespace HeicFileTypePlus
             }
         }
 
-        internal static void GetCICPColorData(SafeHeifImageHandle imageHandle, out CicpColorSpace colorData)
+        internal static CicpColorSpace GetCICPColorData(SafeHeifImageHandle imageHandle)
         {
             Status status;
 
@@ -303,12 +303,21 @@ namespace HeicFileTypePlus
                 throw new PlatformNotSupportedException();
             }
 
+            CicpColorSpace managedCicp;
+
             if (status != Status.Ok)
             {
-                HandleReadError(status);
+                managedCicp = nativeCicp.ConvertToManaged();
+            }
+            else
+            {
+                managedCicp = new CicpColorSpace(CicpColorPrimaries.Unspecified,
+                                                 CicpTransferCharacteristics.Unspecified,
+                                                 CicpMatrixCoefficients.Unspecified,
+                                                 CicpVideoFullRangeFlag.Narrow);
             }
 
-            colorData = nativeCicp.ConvertToManaged();
+            return managedCicp;
         }
 
         internal static bool GetMaxContentLightLevel(SafeHeifImageHandle imageHandle, out ushort maxContentLightLevel)

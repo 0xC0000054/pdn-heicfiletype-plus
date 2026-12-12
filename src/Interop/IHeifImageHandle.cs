@@ -28,7 +28,7 @@ namespace HeicFileTypePlus.Interop
 
         int BitDepth { get; }
 
-        CicpColorSpace? CicpColorSpace { get; }
+        CicpColorSpace CicpColorSpace { get; }
 
         ushort? MaxContentLightLevel { get; }
 

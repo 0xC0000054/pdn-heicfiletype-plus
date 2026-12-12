@@ -70,29 +70,25 @@ namespace HeicFileTypePlus
                     bool isHdrDocument = false;
                     float? contentMaxLuminanceNits = null;
 
-                    CicpColorSpace? cicpColorSpace = primaryImageHandle.CicpColorSpace;
+                    CicpColorSpace cicpColorSpace = primaryImageHandle.CicpColorSpace;
 
                     bool isHdrTransfer = primaryImageHandle.BitDepth > 8
-                        && cicpColorSpace.HasValue
-                        && cicpColorSpace.Value.TransferCharacteristics
+                        && cicpColorSpace.TransferCharacteristics
                         is CicpTransferCharacteristics.SmpteSt2084PQ
-                        or CicpTransferCharacteristics.AribStdB67Hlg
-                        && cicpColorSpace.Value.CanColorTransformFrom;
+                        or CicpTransferCharacteristics.AribStdB67Hlg;
 
-                    if (isHdrTransfer)
+                    if (isHdrTransfer && cicpColorSpace.CanColorTransformFrom)
                     {
-                        CicpColorSpace cicp = cicpColorSpace!.Value;
-
                         // Decode the HDR (PQ/HLG) content to linear-light and keep it as an HDR document, instead of
                         // flattening it to SDR at load. The output is tagged with the linearized form of the gamut-
                         // appropriate working space (e.g. BT.2020 -> BT.2020 linear), and the document is flagged as
                         // HDR so Paint.NET tone-maps it when importing as or exporting to SDR.
-                        using IColorContext recommendedColorContext = imagingFactory.CreateColorContext(cicp.RecommendedColorSpace);
+                        using IColorContext recommendedColorContext = imagingFactory.CreateColorContext(cicpColorSpace.RecommendedColorSpace);
                         documentColorContext = imagingFactory.TryCreateLinearizedColorContext(recommendedColorContext);
                         // If for some reason the color context can't be linearized (shouldn't be possible), fallback to scRGB.
                         documentColorContext ??= imagingFactory.CreateColorContext(CicpColorSpaces.ScRgb);
 
-                        bitmapLayerSource = decoderLayerBitmap.CreateColorTransformer<ColorRgba128Float>(cicp, documentColorContext);
+                        bitmapLayerSource = decoderLayerBitmap.CreateColorTransformer<ColorRgba128Float>(cicpColorSpace, documentColorContext);
                         isHdrDocument = true;
 
                         float? maxCLL = primaryImageHandle.MaxContentLightLevel;
@@ -111,7 +107,7 @@ namespace HeicFileTypePlus
                             }
                             else
                             {
-                                if (cicp.TransferCharacteristics == CicpTransferCharacteristics.AribStdB67Hlg)
+                                if (cicpColorSpace.TransferCharacteristics == CicpTransferCharacteristics.AribStdB67Hlg)
                                 {
                                     // HLG should always use 1000 instead of allowing PDN to auto-measure.
                                     contentMaxLuminanceNits = 1000;
@@ -119,23 +115,21 @@ namespace HeicFileTypePlus
                             }
                         }
                     }
-                    else if (cicpColorSpace.HasValue
-                        && cicpColorSpace.Value.CanCreateColorContext
+                    else if (cicpColorSpace.CanCreateColorContext
                         && factory.SupportedPixelFormats.Contains(decoderLayerBitmap.PixelFormat))
                     {
                         // SDR CICP + CanCreateColorContext: the pixels are already in this color space, so just tag them
                         // with a matching color profile synthesized from the CICP code points.
-                        documentColorContext = imagingFactory.CreateColorContext(cicpColorSpace.Value);
+                        documentColorContext = imagingFactory.CreateColorContext(cicpColorSpace);
                         bitmapLayerSource = decoderLayerBitmap.CreateRef();
                     }
-                    else if (cicpColorSpace.HasValue
-                        && cicpColorSpace.Value.CanColorTransformFrom
+                    else if (cicpColorSpace.CanColorTransformFrom
                         && factory.SupportedPixelFormats.Contains(decoderLayerBitmap.PixelFormat))
                     {
                         // SDR CICP + CanColorTransformFrom: the pixels need to be transformed to a color space that is ICC compatible.
                         // This shouldn't happen in practice, but I'm including this for robustness.
-                        documentColorContext = imagingFactory.CreateColorContext(cicpColorSpace.Value.RecommendedColorSpace);
-                        bitmapLayerSource = decoderLayerBitmap.CreateColorTransformer(cicpColorSpace.Value, documentColorContext, decoderLayerBitmap.PixelFormat);
+                        documentColorContext = imagingFactory.CreateColorContext(cicpColorSpace.RecommendedColorSpace);
+                        bitmapLayerSource = decoderLayerBitmap.CreateColorTransformer(cicpColorSpace, documentColorContext, decoderLayerBitmap.PixelFormat);
                     }
                     else if (factory.SupportedPixelFormats.Contains(decoderLayerBitmap.PixelFormat))
                     {
@@ -155,14 +149,7 @@ namespace HeicFileTypePlus
                     }
                     else
                     {
-                        if (cicpColorSpace.HasValue)
-                        {
-                            throw new FormatException($"Unsupported format: {heifColorSpace}, {heifChroma}, CICP: {cicpColorSpace.Value}");
-                        }
-                        else
-                        {
-                            throw new FormatException($"Unsupported format: {heifColorSpace}, {heifChroma}");
-                        }
+                        throw new FormatException($"Unsupported format: {heifColorSpace}, {heifChroma}, CICP: {cicpColorSpace}");
                     }
 
                     document = factory.CreateDocument(bitmapLayerSource.Size, bitmapLayerSource.PixelFormat);
