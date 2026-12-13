@@ -28,27 +28,6 @@
 
 namespace
 {
-    struct ScopedHeifContext
-    {
-        ScopedHeifContext()
-        {
-            context = CreateContext();
-        }
-
-        ~ScopedHeifContext()
-        {
-            DeleteContext(context);
-        }
-
-        heif_context* get()
-        {
-            return context;
-        }
-
-    private:
-        heif_context* context;
-    };
-
     Status AddImagePlane(heif_image* image, heif_channel channel, int width, int height, int bitDepth)
     {
         if (!image)
