@@ -156,20 +156,36 @@ namespace HeicFileTypePlus
             byte[]? exifBytes = null;
             byte[]? xmpBytes = null;
 
+            Exif.ExifColorSpace exifColorSpace = Exif.ExifColorSpace.Srgb;
+
+            // We do not set an ICC profile for sRGB images as AVIF can signal that
+            // using its built-in color space encoding, and sRGB is the default for
+            // images without an ICC profile.
+            IColorContext colorContext = doc.GetColorContext();
+            if (colorContext.Type != ColorContextType.ExifColorSpace
+                || colorContext.ExifColorSpace != PaintDotNet.Imaging.ExifColorSpace.Srgb)
+            {
+                iccProfileBytes = colorContext.GetProfileBytes().ToArray();
+
+                if (iccProfileBytes.Length > 0)
+                {
+                    exifColorSpace = Exif.ExifColorSpace.Uncalibrated;
+                }
+            }
+
             IReadOnlyFileTypeDocumentMetadata metadata = doc.Metadata; 
             Dictionary<ExifPropertyPath, ExifValue>? exifMetadata = GetExifMetadataFromDocument(metadata.Exif);
 
             if (exifMetadata != null)
             {
-                Exif.ExifColorSpace exifColorSpace = Exif.ExifColorSpace.Srgb;
+                exifMetadata.Remove(ExifPropertyKeys.Image.InterColorProfile.Path);
 
-                ExifPropertyPath iccProfileKey = ExifPropertyKeys.Image.InterColorProfile.Path;
-
-                if (exifMetadata.TryGetValue(iccProfileKey, out ExifValue? iccProfileItem))
+                if (iccProfileBytes != null)
                 {
-                    iccProfileBytes = [.. iccProfileItem.Data];
-                    exifMetadata.Remove(iccProfileKey);
-                    exifColorSpace = Exif.ExifColorSpace.Uncalibrated;
+                    // Remove the InteroperabilityIndex and related tags, these tags should
+                    // not be written if the image has an ICC color profile.
+                    exifMetadata.Remove(ExifPropertyKeys.Interop.InteroperabilityIndex.Path);
+                    exifMetadata.Remove(ExifPropertyKeys.Interop.InteroperabilityVersion.Path);
                 }
 
                 exifBytes = new ExifWriter(doc.Size, exifMetadata, exifColorSpace).CreateExifBlob();
