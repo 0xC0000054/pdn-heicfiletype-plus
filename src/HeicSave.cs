@@ -54,7 +54,10 @@ namespace HeicFileTypePlus
             using IFileTypeCompositeBitmap<ColorBgra32> compositeBitmap = input.GetCompositeBitmap<ColorBgra32>();
             using IFileTypeBitmapLock<ColorBgra32> compositeLock = compositeBitmap.Lock();
 
-            bool grayscale = IsGrayscaleImage(compositeLock);
+            EncoderMetadata metadata = CreateEncoderMetadata(input);
+
+            // Images that have a non-sRGB ICC profile will not be automatically converted to gray scale.
+            bool grayscale = metadata.iccProfile.IsEmpty && IsGrayscaleImage(compositeLock);
 
             EncoderOptions options = new()
             {
@@ -66,8 +69,6 @@ namespace HeicFileTypePlus
                 tuning = tuning,
                 tuIntraDepth = tuIntraDepth
             };
-
-            EncoderMetadata metadata = CreateEncoderMetadata(input);
 
             // Use BT.709 with sRGB transfer characteristics as the default.
             CicpColorSpace colorData = new(CicpColorPrimaries.Bt709,
