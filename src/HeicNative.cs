@@ -305,7 +305,7 @@ namespace HeicFileTypePlus
 
             CicpColorSpace managedCicp;
 
-            if (status != Status.Ok)
+            if (status == Status.Ok)
             {
                 managedCicp = nativeCicp.ConvertToManaged();
             }
