@@ -161,7 +161,7 @@ namespace HeicFileTypePlus
             // We do not set an ICC profile for sRGB images as AVIF can signal that
             // using its built-in color space encoding, and sRGB is the default for
             // images without an ICC profile.
-            IColorContext colorContext = doc.GetColorContext();
+            using IColorContext colorContext = doc.GetColorContext();
             if (colorContext.Type != ColorContextType.ExifColorSpace
                 || colorContext.ExifColorSpace != PaintDotNet.Imaging.ExifColorSpace.Srgb)
             {
