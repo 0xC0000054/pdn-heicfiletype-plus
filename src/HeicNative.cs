@@ -511,7 +511,7 @@ namespace HeicFileTypePlus
             return safeHeifImage;
         }
 
-        internal static unsafe void SetHeifImageColorInfo(HeifImage image, byte[]? iccProfile, in CicpColorSpace cicp)
+        internal static unsafe void SetHeifImageColorInfo(HeifImage image, ReadOnlyMemory<byte> iccProfile, in CicpColorSpace cicp)
         {
             Status status = Status.Ok;
 
@@ -519,9 +519,16 @@ namespace HeicFileTypePlus
 
             if (RuntimeInformation.ProcessArchitecture == Architecture.X64)
             {
-                if (iccProfile != null && iccProfile.Length > 0)
+                if (iccProfile.IsEmpty)
                 {
-                    fixed (byte* iccProfilePtr = iccProfile)
+                    status = HeicIO_x64.SetHeifImageColorInfo(image.SafeHeifImage,
+                                                              null,
+                                                              0,
+                                                              nativeCicp);
+                }
+                else
+                {
+                    fixed (byte* iccProfilePtr = iccProfile.Span)
                     {
                         status = HeicIO_x64.SetHeifImageColorInfo(image.SafeHeifImage,
                                                                   iccProfilePtr,
@@ -529,32 +536,25 @@ namespace HeicFileTypePlus
                                                                   nativeCicp);
                     }
                 }
-                else
-                {
-                    status = HeicIO_x64.SetHeifImageColorInfo(image.SafeHeifImage,
-                                                              null,
-                                                              0,
-                                                              nativeCicp);
-                }
             }
             else if (RuntimeInformation.ProcessArchitecture == Architecture.Arm64)
             {
-                if (iccProfile != null && iccProfile.Length > 0)
+                if (iccProfile.IsEmpty)
                 {
-                    fixed (byte* iccProfilePtr = iccProfile)
+                    status = HeicIO_ARM64.SetHeifImageColorInfo(image.SafeHeifImage,
+                                                                null,
+                                                                0,
+                                                                nativeCicp);
+                }
+                else
+                {
+                    fixed (byte* iccProfilePtr = iccProfile.Span)
                     {
                         status = HeicIO_ARM64.SetHeifImageColorInfo(image.SafeHeifImage,
                                                                     iccProfilePtr,
                                                                     (uint)iccProfile.Length,
                                                                     nativeCicp);
                     }
-                }
-                else
-                {
-                    status = HeicIO_ARM64.SetHeifImageColorInfo(image.SafeHeifImage,
-                                                                null,
-                                                                0,
-                                                                nativeCicp);
                 }
             }
             else
@@ -606,15 +606,15 @@ namespace HeicFileTypePlus
             return safeHeifImageHandle;
         }
 
-        internal static unsafe void SetEncodedImageMetadata(SafeHeifContext context, SafeHeifImageHandle imageHandle, MetadataType type, byte[]? data)
+        internal static unsafe void SetEncodedImageMetadata(SafeHeifContext context, SafeHeifImageHandle imageHandle, MetadataType type, ReadOnlyMemory<byte> data)
         {
-            if (data != null && data.Length > 0)
+            if (!data.IsEmpty)
             {
                 Status status = Status.Ok;
 
                 if (RuntimeInformation.ProcessArchitecture == Architecture.X64)
                 {
-                    fixed (byte* ptr = data)
+                    fixed (byte* ptr = data.Span)
                     {
                         status = HeicIO_x64.SetEncodedImageMetadata(context,
                                                                     imageHandle,
@@ -625,7 +625,7 @@ namespace HeicFileTypePlus
                 }
                 else if (RuntimeInformation.ProcessArchitecture == Architecture.Arm64)
                 {
-                    fixed (byte* ptr = data)
+                    fixed (byte* ptr = data.Span)
                     {
                         status = HeicIO_ARM64.SetEncodedImageMetadata(context,
                                                                       imageHandle,

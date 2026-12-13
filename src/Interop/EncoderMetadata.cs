@@ -16,13 +16,15 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
+using System;
+
 namespace HeicFileTypePlus.Interop
 {
     internal sealed class EncoderMetadata
     {
-        public byte[]? iccProfile;
-        public byte[]? exif;
-        public byte[]? xmp;
+        public ReadOnlyMemory<byte> iccProfile;
+        public ReadOnlyMemory<byte> exif;
+        public ReadOnlyMemory<byte> xmp;
 
         public EncoderMetadata(byte[]? iccProfile, byte[]? exif, byte[]? xmp)
         {
