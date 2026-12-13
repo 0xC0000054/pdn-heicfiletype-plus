@@ -79,18 +79,17 @@ namespace HeicFileTypePlus.Interop
 
         public byte[]? GetIccProfile()
         {
+            ObjectDisposedException.ThrowIf(this.IsDisposed, this);
+
             byte[]? profileBytes = null;
 
-            if (!this.IsDisposed)
+            nuint size = HeicNative.GetICCProfileSize(this.safeHeifImageHandle);
+
+            if (size > 0 && size <= int.MaxValue)
             {
-                nuint size = HeicNative.GetICCProfileSize(this.safeHeifImageHandle);
+                profileBytes = new byte[size];
 
-                if (size > 0 && size <= int.MaxValue)
-                {
-                    profileBytes = new byte[size];
-
-                    HeicNative.GetICCProfile(this.safeHeifImageHandle, profileBytes);
-                }
+                HeicNative.GetICCProfile(this.safeHeifImageHandle, profileBytes);
             }
 
             return profileBytes;
@@ -113,11 +112,15 @@ namespace HeicFileTypePlus.Interop
 
         private CicpColorSpace CacheCicpColorSpace()
         {
+            ObjectDisposedException.ThrowIf(this.IsDisposed, this);
+
             return HeicNative.GetCICPColorData(this.safeHeifImageHandle);
         }
 
         private ushort? CacheMaxContentLightLevel()
         {
+            ObjectDisposedException.ThrowIf(this.IsDisposed, this);
+
             if (HeicNative.GetMaxContentLightLevel(this.safeHeifImageHandle, out ushort value))
             {
                 return value;
@@ -128,6 +131,8 @@ namespace HeicFileTypePlus.Interop
 
         private double? CacheMaxDisplayMasteringLuminance()
         {
+            ObjectDisposedException.ThrowIf(this.IsDisposed, this);
+
             if (HeicNative.GetMaxDisplayMasteringLuminance(this.safeHeifImageHandle, out double value))
             {
                 return value;
@@ -138,20 +143,19 @@ namespace HeicFileTypePlus.Interop
 
         private byte[]? TryGetMetadata(MetadataType metadataType)
         {
+            ObjectDisposedException.ThrowIf(this.IsDisposed, this);
+
             byte[]? data = null;
 
-            if (!this.IsDisposed)
+            if (HeicNative.GetMetadataId(this.safeHeifImageHandle, metadataType, out uint id))
             {
-                if (HeicNative.GetMetadataId(this.safeHeifImageHandle, metadataType, out uint id))
+                nuint size = HeicNative.GetMetadataSize(this.safeHeifImageHandle, id);
+
+                if (size > 0 && size <= int.MaxValue)
                 {
-                    nuint size = HeicNative.GetMetadataSize(this.safeHeifImageHandle, id);
+                    data = new byte[size];
 
-                    if (size > 0 && size <= int.MaxValue)
-                    {
-                        data = new byte[size];
-
-                        HeicNative.GetMetadata(this.safeHeifImageHandle, id, data);
-                    }
+                    HeicNative.GetMetadata(this.safeHeifImageHandle, id, data);
                 }
             }
 
