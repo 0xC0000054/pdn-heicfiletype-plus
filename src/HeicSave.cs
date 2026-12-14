@@ -159,7 +159,7 @@ namespace HeicFileTypePlus
 
             Exif.ExifColorSpace exifColorSpace = Exif.ExifColorSpace.Srgb;
 
-            // We do not set an ICC profile for sRGB images as AVIF can signal that
+            // We do not set an ICC profile for sRGB images as HEIF can signal that
             // using its built-in color space encoding, and sRGB is the default for
             // images without an ICC profile.
             using IColorContext colorContext = doc.GetColorContext();
