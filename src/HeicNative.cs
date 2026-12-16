@@ -713,6 +713,7 @@ namespace HeicFileTypePlus
 
             return result;
         }
+
         internal static unsafe nuint GetX265VersionString(byte* buffer, nuint length)
         {
             nuint result;
