@@ -28,7 +28,7 @@ namespace HeicFileTypePlus.Exif
     [DebuggerDisplay("Count = {Count}")]
     [DebuggerTypeProxy(typeof(ExifValueCollectionDebugView))]
     internal sealed class ExifValueCollection
-        : IEnumerable<KeyValuePair<ExifPropertyPath, ExifValue>>
+        : IReadOnlyCollection<KeyValuePair<ExifPropertyPath, ExifValue>>
     {
         private readonly Dictionary<ExifPropertyPath, ExifValue> exifMetadata;
 
