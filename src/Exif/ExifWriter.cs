@@ -416,10 +416,10 @@ namespace HeicFileTypePlus.Exif
                 switch (exifColorSpace)
                 {
                     case ExifColorSpace.Srgb:
-                        interoperabilityIndexData = new byte[] { (byte)'R', (byte)'9', (byte)'8', 0 };
+                        interoperabilityIndexData = [(byte)'R', (byte)'9', (byte)'8', 0];
                         break;
                     case ExifColorSpace.AdobeRgb:
-                        interoperabilityIndexData = new byte[] { (byte)'R', (byte)'0', (byte)'3', 0 };
+                        interoperabilityIndexData = [(byte)'R', (byte)'0', (byte)'3', 0];
                         break;
                     default:
                         throw new InvalidOperationException("Unsupported ExifColorSpace value.");
@@ -434,7 +434,7 @@ namespace HeicFileTypePlus.Exif
                     {
                         ExifPropertyKeys.Interop.InteroperabilityVersion.Path.TagID,
                         new ExifValue(ExifValueType.Undefined,
-                                      new byte[] { (byte)'0', (byte)'1', (byte)'0', (byte)'0' })
+                                      [(byte)'0', (byte)'1', (byte)'0', (byte)'0'])
 
                     }
                 };
@@ -486,7 +486,7 @@ namespace HeicFileTypePlus.Exif
                     exifItems.Add(
                         ExifPropertyKeys.Photo.ExifVersion.Path.TagID,
                         new ExifValue(ExifValueType.Undefined,
-                                      new byte[] { (byte)'0', (byte)'2', (byte)'3', (byte)'0' }));
+                                      [(byte)'0', (byte)'2', (byte)'3', (byte)'0']));
                 }
             }
 
@@ -497,7 +497,7 @@ namespace HeicFileTypePlus.Exif
                     gpsItems.Add(
                         ExifPropertyKeys.GpsInfo.GPSVersionID.Path.TagID,
                         new ExifValue(ExifValueType.Byte,
-                                      new byte[] { 2, 3, 0, 0 }));
+                                      [2, 3, 0, 0]));
                 }
             }
 
@@ -508,7 +508,7 @@ namespace HeicFileTypePlus.Exif
                     interopItems.Add(
                         ExifPropertyKeys.Interop.InteroperabilityVersion.Path.TagID,
                         new ExifValue(ExifValueType.Undefined,
-                                      new byte[] { (byte)'0', (byte)'1', (byte)'0', (byte)'0' }));
+                                      [(byte)'0', (byte)'1', (byte)'0', (byte)'0']));
                 }
             }
         }

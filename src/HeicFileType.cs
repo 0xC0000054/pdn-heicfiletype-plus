@@ -118,18 +118,18 @@ namespace HeicFileTypePlus
             /// </summary>
             protected override PropertyCollection OnCreateDefaultSaveProperties()
             {
-                Property[] props = new Property[]
-                {
-                new Int32Property(PropertyNames.Quality, 90, 0, 100, false),
-                CreateChromaSubsampling(),
-                StaticListChoiceProperty.CreateForEnum(PropertyNames.Preset, EncoderPreset.Medium),
-                CreateTuning(),
-                new Int32Property(PropertyNames.TUIntraDepth, 1, 1, 4, false),
-                new UriProperty(PropertyNames.ForumLink, new Uri("https://forums.getpaint.net/topic/116873-heic-filetype-plus/")),
-                new UriProperty(PropertyNames.GitHubLink, new Uri("https://github.com/0xC0000054/pdn-heicfiletype-plus")),
-                new StringProperty(PropertyNames.PluginVersion),
-                new StringProperty(PropertyNames.LibHeifVersion),
-                };
+                Property[] props =
+                [
+                    new Int32Property(PropertyNames.Quality, 90, 0, 100, false),
+                    CreateChromaSubsampling(),
+                    StaticListChoiceProperty.CreateForEnum(PropertyNames.Preset, EncoderPreset.Medium),
+                    CreateTuning(),
+                    new Int32Property(PropertyNames.TUIntraDepth, 1, 1, 4, false),
+                    new UriProperty(PropertyNames.ForumLink, new Uri("https://forums.getpaint.net/topic/116873-heic-filetype-plus/")),
+                    new UriProperty(PropertyNames.GitHubLink, new Uri("https://github.com/0xC0000054/pdn-heicfiletype-plus")),
+                    new StringProperty(PropertyNames.PluginVersion),
+                    new StringProperty(PropertyNames.LibHeifVersion),
+                ];
 
                 return new PropertyCollection(props);
 
@@ -138,12 +138,12 @@ namespace HeicFileTypePlus
                     // The list is created manually because some of the YUVChromaSubsampling enumeration values
                     // are used for internal signaling.
 
-                    object[] valueChoices = new object[]
-                    {
-                    YUVChromaSubsampling.Subsampling420,
-                    YUVChromaSubsampling.Subsampling422,
-                    YUVChromaSubsampling.Subsampling444
-                    };
+                    object[] valueChoices =
+                    [
+                        YUVChromaSubsampling.Subsampling420,
+                        YUVChromaSubsampling.Subsampling422,
+                        YUVChromaSubsampling.Subsampling444
+                    ];
 
                     int defaultChoiceIndex = Array.IndexOf(valueChoices, YUVChromaSubsampling.Subsampling422);
 
@@ -154,14 +154,14 @@ namespace HeicFileTypePlus
                 {
                     // The list is created manually so that the None value appears first.
 
-                    object[] valueChoices = new object[]
-                    {
-                    EncoderTuning.None,
-                    EncoderTuning.PSNR,
-                    EncoderTuning.SSIM,
-                    EncoderTuning.FilmGrain,
-                    EncoderTuning.FastDecode,
-                    };
+                    object[] valueChoices =
+                    [
+                        EncoderTuning.None,
+                        EncoderTuning.PSNR,
+                        EncoderTuning.SSIM,
+                        EncoderTuning.FilmGrain,
+                        EncoderTuning.FastDecode,
+                    ];
 
                     int defaultChoiceIndex = 0;
 
