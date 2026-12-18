@@ -176,6 +176,8 @@ namespace HeicFileTypePlus
             {
                 ControlInfo configUI = CreateDefaultSaveOptionsUI(props);
 
+                configUI.SetPropertyControlValue(PropertyNames.Quality, ControlInfoPropertyNames.DisplayName, "Quality");
+
                 PropertyControlInfo chromaSubsamplingInfo = configUI.FindControlForPropertyName(PropertyNames.YUVChromaSubsampling)!;
                 chromaSubsamplingInfo.ControlProperties[ControlInfoPropertyNames.DisplayName]!.Value = "Chroma Subsampling";
                 chromaSubsamplingInfo.SetValueDisplayName(YUVChromaSubsampling.Subsampling420, "4:2:0 (Best Compression)");
@@ -193,8 +195,6 @@ namespace HeicFileTypePlus
                 presetInfo.SetValueDisplayName(EncoderPreset.Slower, "Slower");
                 presetInfo.SetValueDisplayName(EncoderPreset.VerySlow, "Very Slow");
                 presetInfo.SetValueDisplayName(EncoderPreset.Placebo, "Placebo");
-
-                configUI.SetPropertyControlValue(PropertyNames.Quality, ControlInfoPropertyNames.DisplayName, "Quality");
 
                 PropertyControlInfo tuningInfo = configUI.FindControlForPropertyName(PropertyNames.Tuning)!;
                 tuningInfo.ControlProperties[ControlInfoPropertyNames.DisplayName]!.Value = "Tuning";
