@@ -20,9 +20,7 @@
 #include "libheif/heif_version.h"
 #include "libde265/de265-version.h"
 #include "x265.h"
-#include <algorithm>
 #include <string_view>
-#include <string.h>
 
 size_t VersionStrings::GetLibDe265VersionString(char* buffer, size_t length)
 {
@@ -68,21 +66,20 @@ size_t VersionStrings::GetLibHeifVersionString(char* buffer, size_t length)
 
 size_t VersionStrings::GetX265VersionString(char* buffer, size_t length)
 {
-    const size_t stringLength = std::char_traits<char>::length(x265_version_str);
+    static const std::string_view versionString = x265_version_str;
 
     size_t result = 0;
 
     if (buffer)
     {
-        if (length >= stringLength)
+        if (length >= versionString.size())
         {
-            memcpy_s(buffer, length, x265_version_str, stringLength);
-            result = std::min(length, stringLength);
+            result = versionString.copy(buffer, versionString.size());
         }
     }
     else
     {
-        result = stringLength;
+        result = versionString.size();
     }
 
     return result;
