@@ -109,10 +109,7 @@ namespace HeicFileTypePlus.Exif
             }
             set
             {
-                if (value < 0)
-                {
-                    throw new ArgumentOutOfRangeException(nameof(value));
-                }
+                ArgumentOutOfRangeException.ThrowIfNegative(value);
                 VerifyNotDisposed();
 
                 long current = this.Position;
@@ -151,14 +148,8 @@ namespace HeicFileTypePlus.Exif
         /// <exception cref="ObjectDisposedException">The object has been disposed.</exception>
         public int Read(byte[] bytes, int offset, int count)
         {
-            if (bytes == null)
-            {
-                throw new ArgumentNullException(nameof(bytes));
-            }
-            if (count < 0)
-            {
-                throw new ArgumentOutOfRangeException(nameof(count));
-            }
+            ArgumentNullException.ThrowIfNull(bytes);
+            ArgumentOutOfRangeException.ThrowIfNegative(count);
             VerifyNotDisposed();
 
             if (count == 0)
@@ -223,10 +214,7 @@ namespace HeicFileTypePlus.Exif
         /// <exception cref="ObjectDisposedException">The object has been disposed.</exception>
         public byte[] ReadBytes(int count)
         {
-            if (count < 0)
-            {
-                throw new ArgumentOutOfRangeException(nameof(count));
-            }
+            ArgumentOutOfRangeException.ThrowIfNegative(count);
             VerifyNotDisposed();
 
             if (count == 0)
@@ -455,10 +443,7 @@ namespace HeicFileTypePlus.Exif
         /// <exception cref="ObjectDisposedException">The object has been disposed.</exception>
         public string ReadAsciiString(int length)
         {
-            if (length < 0)
-            {
-                throw new ArgumentOutOfRangeException(nameof(length));
-            }
+            ArgumentOutOfRangeException.ThrowIfNegative(length);
             VerifyNotDisposed();
 
             if (length == 0)
@@ -543,10 +528,7 @@ namespace HeicFileTypePlus.Exif
         /// <exception cref="ObjectDisposedException">The object has been disposed.</exception>
         private void VerifyNotDisposed()
         {
-            if (this.IsDisposed)
-            {
-                throw new ObjectDisposedException(nameof(EndianBinaryReader));
-            }
+            ObjectDisposedException.ThrowIf(this.IsDisposed, this);
         }
     }
 }
