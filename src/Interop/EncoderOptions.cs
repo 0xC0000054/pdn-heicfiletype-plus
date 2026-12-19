@@ -17,16 +17,19 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.Marshalling;
 
 namespace HeicFileTypePlus.Interop
 {
+    [NativeMarshalling(typeof(Marshaller))]
     [StructLayout(LayoutKind.Sequential)]
-    internal sealed class EncoderOptions
+    internal sealed partial class EncoderOptions
     {
         public int quality;
         public YUVChromaSubsampling yuvFormat;
         public EncoderPreset preset;
         public EncoderTuning tuning;
         public int tuIntraDepth;
+        public bool lossless;
     }
 }

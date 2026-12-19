@@ -39,6 +39,7 @@ namespace HeicFileTypePlus
             IReadOnlyFileTypeDocument input,
             Stream output,
             int quality,
+            bool lossless,
             YUVChromaSubsampling chromaSubsampling,
             EncoderPreset preset,
             EncoderTuning tuning,
@@ -67,7 +68,8 @@ namespace HeicFileTypePlus
                 yuvFormat = grayscale ? YUVChromaSubsampling.Subsampling400 : chromaSubsampling,
                 preset = preset,
                 tuning = tuning,
-                tuIntraDepth = tuIntraDepth
+                tuIntraDepth = tuIntraDepth,
+                lossless = lossless,
             };
 
             // Use BT.709 with sRGB transfer characteristics as the default.

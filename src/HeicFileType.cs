@@ -110,7 +110,8 @@ namespace HeicFileTypePlus
                 ForumLink,
                 GitHubLink,
                 PluginVersion,
-                LibHeifVersion
+                LibHeifVersion,
+                Lossless,
             }
 
             /// <summary>
@@ -121,6 +122,7 @@ namespace HeicFileTypePlus
                 Property[] props =
                 [
                     new Int32Property(PropertyNames.Quality, 90, 0, 100, false),
+                    new BooleanProperty(PropertyNames.Lossless, false),
                     CreateChromaSubsampling(),
                     StaticListChoiceProperty.CreateForEnum(PropertyNames.Preset, EncoderPreset.Medium),
                     CreateTuning(),
@@ -131,7 +133,12 @@ namespace HeicFileTypePlus
                     new StringProperty(PropertyNames.LibHeifVersion),
                 ];
 
-                return new PropertyCollection(props);
+                PropertyCollectionRule[] rules =
+                [
+                    new ReadOnlyBoundToBooleanRule(PropertyNames.Quality, PropertyNames.Lossless, false)
+                ];
+
+                return new PropertyCollection(props, rules);
 
                 static StaticListChoiceProperty CreateChromaSubsampling()
                 {
@@ -177,6 +184,10 @@ namespace HeicFileTypePlus
                 ControlInfo configUI = CreateDefaultSaveOptionsUI(props);
 
                 configUI.SetPropertyControlValue(PropertyNames.Quality, ControlInfoPropertyNames.DisplayName, "Quality");
+
+                PropertyControlInfo losslessPCI = configUI.FindControlForPropertyName(PropertyNames.Lossless)!;
+                losslessPCI.ControlProperties[ControlInfoPropertyNames.DisplayName]!.Value = string.Empty;
+                losslessPCI.ControlProperties[ControlInfoPropertyNames.Description]!.Value = "Lossless";
 
                 PropertyControlInfo chromaSubsamplingInfo = configUI.FindControlForPropertyName(PropertyNames.YUVChromaSubsampling)!;
                 chromaSubsamplingInfo.ControlProperties[ControlInfoPropertyNames.DisplayName]!.Value = "Chroma Subsampling";
@@ -230,12 +241,21 @@ namespace HeicFileTypePlus
             protected override void OnSave(IPropertyBasedFileTypeSaveContext context)
             {
                 int quality = context.Options.GetProperty<Int32Property>(PropertyNames.Quality)!.Value;
+                bool lossless = context.Options.GetProperty<BooleanProperty>(PropertyNames.Lossless)!.Value;
                 YUVChromaSubsampling chromaSubsampling = (YUVChromaSubsampling)context.Options.GetProperty(PropertyNames.YUVChromaSubsampling)!.Value!;
                 EncoderPreset preset = (EncoderPreset)context.Options.GetProperty(PropertyNames.Preset)!.Value!;
                 EncoderTuning tuning = (EncoderTuning)context.Options.GetProperty(PropertyNames.Tuning)!.Value!;
                 int tuIntraDepth = context.Options.GetProperty<Int32Property>(PropertyNames.TUIntraDepth)!.Value;
 
-                HeicSave.Save(context.Document, context.Output, quality, chromaSubsampling, preset, tuning, tuIntraDepth, context.ProgressCallback);
+                HeicSave.Save(context.Document,
+                              context.Output,
+                              quality,
+                              lossless,
+                              chromaSubsampling,
+                              preset,
+                              tuning,
+                              tuIntraDepth,
+                              context.ProgressCallback);
             }
         }
     }

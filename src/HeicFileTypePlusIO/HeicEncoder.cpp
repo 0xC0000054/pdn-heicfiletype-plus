@@ -156,13 +156,20 @@ namespace
 
         heif_error error;
 
-        // LibHeif requires the lossy quality to be always be set, if it has
-        // not been set the encoder will produce a corrupted image.
-        error = heif_encoder_set_lossy_quality(encoder, options->quality);
-
-        if (options->quality == 100 && error.code == heif_error_Ok)
+        if (options->lossless)
         {
             error = heif_encoder_set_lossless(encoder, true);
+
+            if (error.code == heif_error_Ok)
+            {
+                // LibHeif requires the lossy quality to be always be set, if it has
+                // not been set the encoder will produce a corrupted image.
+                error = heif_encoder_set_lossy_quality(encoder, 100);
+            }
+        }
+        else
+        {
+            error = heif_encoder_set_lossy_quality(encoder, options->quality);
         }
 
         if (error.code != heif_error_Ok)

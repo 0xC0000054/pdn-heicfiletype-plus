@@ -130,6 +130,7 @@ enum class EncoderTuning
     None
 };
 
+// This must be kept in sync with NativeEncoderOptions in EncoderOptions.Marshaller.cs
 struct EncoderOptions
 {
     int quality;
@@ -137,6 +138,7 @@ struct EncoderOptions
     EncoderPreset preset;
     EncoderTuning tuning;
     int tuIntraDepth;
+    bool lossless;
 };
 
 HEICFILETYPEPLUSIO_API heif_context* __stdcall CreateContext();
