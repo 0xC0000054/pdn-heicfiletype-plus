@@ -181,6 +181,7 @@ namespace
                 break;
             default:
                 status = Status::EncodeFailed;
+                break;
             }
         }
 
